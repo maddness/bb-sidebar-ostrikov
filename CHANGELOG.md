@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show a yellow PR badge on open Arcanum pull requests until the first approval.
+
 ## Ostrikov 0.2.0
 
 - Group active threads by project and show recurring schedules under Automations.

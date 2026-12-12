@@ -7,11 +7,16 @@ describe("Arcanum review badges", () => {
     expect(arcanumWorktreeBranch("/home/dev/arcadia/taxi/backend")).toBeNull();
   });
 
-  it("gives a merge priority over ship and ignores discarded reviews", () => {
+  it("shows a created PR until approval and gives a merge priority over approval", () => {
     const approvers = [{ uid: "reviewer" }];
-    expect(arcanumReviewBadge({ status: "merged", approvers })).toBe("MRGD");
+    expect(arcanumReviewBadge({ status: "open" })).toBe("PR");
+    expect(arcanumReviewBadge({ status: "open", approvers: [] })).toBe("PR");
     expect(arcanumReviewBadge({ status: "open", approvers })).toBe("LGTM");
-    expect(arcanumReviewBadge({ status: "open", approvers: [] })).toBeNull();
-    expect(arcanumReviewBadge({ status: "discarded", approvers })).toBeNull();
+    expect(arcanumReviewBadge({ status: "merged", approvers })).toBe("MRGD");
+  });
+
+  it("ignores discarded and unknown reviews", () => {
+    expect(arcanumReviewBadge({ status: "discarded", approvers: [{ uid: "reviewer" }] })).toBeNull();
+    expect(arcanumReviewBadge({})).toBeNull();
   });
 });

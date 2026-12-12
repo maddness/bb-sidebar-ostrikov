@@ -50,6 +50,21 @@ export function ThreadReviewRefresh({
   return null;
 }
 
+const reviewPills = {
+  PR: {
+    title: "Pull request created",
+    colors: "bg-[color:var(--bb-sidebar-badge-created-bg)] text-[color:var(--bb-sidebar-badge-created-fg)]",
+  },
+  LGTM: {
+    title: "Pull request approved",
+    colors: "bg-[color:var(--bb-sidebar-badge-done-bg)] text-[color:var(--bb-sidebar-badge-done-fg)]",
+  },
+  MRGD: {
+    title: "Pull request merged",
+    colors: "bg-[color:var(--bb-sidebar-badge-merged-bg)] text-[color:var(--bb-sidebar-badge-merged-fg)]",
+  },
+};
+
 export function ThreadReviewBadge({ thread }: { thread: PluginSidebarThread }) {
   const environment = useLiveThread(thread) ? thread.environment : null;
   const isArcanum = !!arcanumWorktreeBranch(environment?.path);
@@ -63,17 +78,13 @@ export function ThreadReviewBadge({ thread }: { thread: PluginSidebarThread }) {
       : github?.state === "open" && github.review?.state === "approved"
         ? "LGTM"
         : null;
-  if (!badge) return null;
+  const pill = badge && reviewPills[badge];
+  if (!pill) return null;
   return (
     <span
       data-review-badge={badge}
-      title={badge === "MRGD" ? "Pull request merged" : "Pull request approved"}
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full",
-        badge === "MRGD"
-          ? "bg-[color:var(--bb-sidebar-badge-merged-bg)] text-[color:var(--bb-sidebar-badge-merged-fg)]"
-          : "bg-[color:var(--bb-sidebar-badge-done-bg)] text-[color:var(--bb-sidebar-badge-done-fg)]",
-      )}
+      title={pill.title}
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full", pill.colors)}
     >
       {badge}
     </span>

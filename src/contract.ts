@@ -1,5 +1,6 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { REVIEW_BADGES } from "./arcanum-reviews";
 import { normalizeProjectIconPath } from "./project-icons";
 import {
   CHILD_THREAD_SORT_FIELDS,
@@ -42,7 +43,7 @@ const portSnapshotSchema = z.object({
 
 export type PortSnapshot = z.infer<typeof portSnapshotSchema>;
 
-export const reviewBadgeSchema = z.enum(["LGTM", "MRGD"]).nullable();
+export const reviewBadgeSchema = z.enum(REVIEW_BADGES).nullable();
 
 const progressInputSchema = z.object({ threadIds: z.array(z.string().trim().min(1).max(255)).min(1).max(64) }).strict();
 const progressLineSchema = z.string().max(46).nullable();

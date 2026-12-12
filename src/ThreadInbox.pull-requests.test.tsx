@@ -73,6 +73,22 @@ describe("pull request badge", () => {
       },
     });
 
+  it("shows a yellow PR pill for a new Arcanum review", async () => {
+    const environment = { ...prEnvironment, path: "/checkout/arcadia-wt/users/author/fix-flake/taxi" };
+    renderSlot(inbox, listProps, {
+      sidebarThreads: { status: "ready", threads: [thread({ environment })], projects: [] },
+      rpc: {
+        listLifecycle: () => ({ rows: [] }),
+        getArcanumReviews: () => ({ env_pr: "PR" }),
+      },
+    });
+
+    const created = await screen.findByText("PR");
+    expect(created.title).toBe("Pull request created");
+    expect(created.className).toContain("--bb-sidebar-badge-created-bg");
+    expect(created.className).toContain("--bb-sidebar-badge-created-fg");
+  });
+
   it("keeps separate review pills on a parent and its child", async () => {
     renderSlot(inbox, listProps, {
       sidebarThreads: {
@@ -128,6 +144,7 @@ describe("pull request badge", () => {
   it("links the PR number out to the git host", async () => {
     withPr("none");
     const badge = await screen.findByRole("link", { name: "#412" });
+    expect(screen.queryByText("PR")).toBeNull();
     expect(badge.getAttribute("href")).toBe("https://github.com/o/r/pull/412");
     expect(badge.getAttribute("title")).toBeNull();
     fireEvent.focus(badge);
