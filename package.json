@@ -41,6 +41,7 @@
     "app.tsx",
     "tsconfig.json",
     "README.md",
+    "PLUGIN_OVERVIEW.md",
     "docs/screenshots/ostrikov.png",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
