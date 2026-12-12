@@ -5,7 +5,8 @@ import { probeShelfToggle } from "./motion-probe.mjs";
 
 test.use({ reducedMotion: "no-preference" });
 
-const SHELVES = ["Pinned", "Active", "Snoozed", "Parked", "Settled"];
+const project = "Sidebar smoke project";
+const SHELVES = ["Pinned", project, "Snoozed", "Parked", "Settled"];
 
 // Deterministic, so a failing walk replays the same toggles.
 function* walk(seedValue, length) {
@@ -18,7 +19,10 @@ function* walk(seedValue, length) {
 
 async function collapseAll(page) {
   for (const name of SHELVES) {
-    const header = shelf(page, name).getByRole("button", { name: new RegExp(`^${name}`), expanded: true });
+    const header = shelf(page, name).getByRole("button", {
+      name: new RegExp(`^${name === project ? "Sidebar smoke" : name}`),
+      expanded: true,
+    });
     if (await header.count()) await page.evaluate(probeShelfToggle, name);
   }
 }
@@ -68,10 +72,10 @@ test("no shelf or row jumps for any shelf toggle sequence, docked or not", async
       // status line, a chip, a wrapped title). Later motion must start from the
       // grown layout, not from the positions before the growth.
       await collapseAll(page);
-      for (const name of ["Pinned", "Active"]) await page.evaluate(probeShelfToggle, name);
-      for (const target of ["Pinned", "Active", "Snoozed"]) {
+      for (const name of ["Pinned", project]) await page.evaluate(probeShelfToggle, name);
+      for (const target of ["Pinned", project, "Snoozed"]) {
         await page.evaluate(() => {
-          const row = document.querySelector('[data-bb-sidebar-root] section[aria-label="Active"] li');
+          const row = document.querySelector('[data-bb-sidebar-root] section[aria-label="Sidebar smoke project"] li');
           const grow = document.createElement("div");
           grow.dataset.sweepGrowth = "";
           grow.style.height = "37px";

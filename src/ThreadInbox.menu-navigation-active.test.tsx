@@ -85,12 +85,9 @@ describe("row context menu", () => {
       );
 
       await parkFromMenu(await screen.findByText("Current"), action);
-      await waitFor(() =>
-        expect(rendered.navigateCalls).toEqual([
-          { method: "toCompose", options: { projectId: "proj_1", focusPrompt: true } },
-        ]),
-      );
-      expect(navigated).toBe(1);
+      const options = action === "snooze" ? { projectId: "proj_1", focusPrompt: true } : { projectId: "proj_1" };
+      await waitFor(() => expect(rendered.navigateCalls).toEqual([{ method: "toCompose", options }]));
+      expect(navigated).toBe(action === "snooze" ? 1 : 0);
     });
   });
 });

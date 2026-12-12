@@ -57,10 +57,10 @@ describe("layoutActiveThreadsByProject", () => {
     const c = thread({ id: "c", projectId: "p" });
     expect(layoutActiveThreadsByProject([a, b, c])).toEqual([
       { kind: "group", key: "project:p", projectId: "p", threads: [a, c] },
-      { kind: "thread", key: "b", thread: b },
+      { kind: "group", key: "project:q", projectId: "q", threads: [b] },
     ]);
   });
-  it("keeps two interleaved project groups and singleton rows at their first slots", () => {
+  it("keeps two interleaved project groups and singleton projects at their first slots", () => {
     const a = thread({ id: "a", projectId: "p" });
     const b = thread({ id: "b", projectId: "s" });
     const c = thread({ id: "c", projectId: "q" });
@@ -70,25 +70,18 @@ describe("layoutActiveThreadsByProject", () => {
     const g = thread({ id: "g", projectId: "r" });
     expect(layoutActiveThreadsByProject([a, b, c, d, e, f, g])).toEqual([
       { kind: "group", key: "project:p", projectId: "p", threads: [a, d] },
-      { kind: "thread", key: "b", thread: b },
+      { kind: "group", key: "project:s", projectId: "s", threads: [b] },
       { kind: "group", key: "project:q", projectId: "q", threads: [c, f] },
-      { kind: "thread", key: "e", thread: e },
-      { kind: "thread", key: "g", thread: g },
+      { kind: "group", key: "project:t", projectId: "t", threads: [e] },
+      { kind: "group", key: "project:r", projectId: "r", threads: [g] },
     ]);
   });
-  it("keeps singleton projects as ordinary rows", () => {
+  it("groups even one thread, skipping empty projects", () => {
     const a = thread({ id: "a" });
-    expect(layoutActiveThreadsByProject([a])).toEqual([{ kind: "thread", key: "a", thread: a }]);
-    expect(layoutActiveThreadsByProject([])).toEqual([]);
-  });
-  it("groups singleton projects when asked", () => {
-    const a = thread({ id: "a", projectId: "p" });
-    const b = thread({ id: "b", projectId: "q" });
-    const c = thread({ id: "c", projectId: "p" });
-    expect(layoutActiveThreadsByProject([a, b, c], [], true)).toEqual([
-      { kind: "group", key: "project:p", projectId: "p", threads: [a, c] },
-      { kind: "group", key: "project:q", projectId: "q", threads: [b] },
+    expect(layoutActiveThreadsByProject([a])).toEqual([
+      { kind: "group", key: "project:proj_1", projectId: "proj_1", threads: [a] },
     ]);
+    expect(layoutActiveThreadsByProject([])).toEqual([]);
   });
   it("places projects by the saved order, whichever of their threads leads", () => {
     const a = thread({ id: "a", projectId: "p" });
@@ -96,15 +89,15 @@ describe("layoutActiveThreadsByProject", () => {
     const c = thread({ id: "c", projectId: "p" });
     const d = thread({ id: "d", projectId: "r" });
     expect(layoutActiveThreadsByProject([b, d, c, a], ["r", "p", "q"])).toEqual([
-      { kind: "thread", key: "d", thread: d },
+      { kind: "group", key: "project:r", projectId: "r", threads: [d] },
       { kind: "group", key: "project:p", projectId: "p", threads: [c, a] },
-      { kind: "thread", key: "b", thread: b },
+      { kind: "group", key: "project:q", projectId: "q", threads: [b] },
     ]);
-    // A project down to one thread keeps its slot as a plain row.
+    // A project down to one thread keeps its slot with a header.
     expect(layoutActiveThreadsByProject([b, d, c], ["r", "p", "q"])).toEqual([
-      { kind: "thread", key: "d", thread: d },
-      { kind: "thread", key: "c", thread: c },
-      { kind: "thread", key: "b", thread: b },
+      { kind: "group", key: "project:r", projectId: "r", threads: [d] },
+      { kind: "group", key: "project:p", projectId: "p", threads: [c] },
+      { kind: "group", key: "project:q", projectId: "q", threads: [b] },
     ]);
   });
   it("puts projects the saved order has not seen first, in thread order", () => {
@@ -114,8 +107,8 @@ describe("layoutActiveThreadsByProject", () => {
     const d = thread({ id: "d", projectId: "new2" });
     expect(layoutActiveThreadsByProject([a, b, c, d], ["p"])).toEqual([
       { kind: "group", key: "project:new2", projectId: "new2", threads: [b, d] },
-      { kind: "thread", key: "c", thread: c },
-      { kind: "thread", key: "a", thread: a },
+      { kind: "group", key: "project:new1", projectId: "new1", threads: [c] },
+      { kind: "group", key: "project:p", projectId: "p", threads: [a] },
     ]);
   });
 });

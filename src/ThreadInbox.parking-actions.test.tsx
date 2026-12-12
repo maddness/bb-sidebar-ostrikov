@@ -62,7 +62,7 @@ describe("parking threads", () => {
       ["Touch unread", "unread-success", "Unread"],
       // A question bb reports without a pending interaction is still parkable.
       ["Touch asked", "waiting-for-input", "Needs you"],
-      ["Touch idle", "none", "4m"],
+      ["Touch idle", "none", "Idle"],
     ] as const;
     renderSlot(inbox, listProps, {
       sidebarThreads: {
@@ -170,9 +170,9 @@ describe("parking threads", () => {
       const { status, statusWrapper, slot } = statusSlotParts(row, statusText);
       expect(status.getAttribute("aria-hidden")).toBeNull();
       expect(statusWrapper.className).not.toContain("opacity-0");
-      // Intrinsic width with a floor: nothing is layered over the status.
+      // Grouped cards share the title line with the status. Nothing is layered over it.
       expect(slot.className).toContain("w-auto");
-      expect(slot.className).toContain("min-w-20");
+      expect(slot.className).toContain("min-w-0");
     }
   });
 
@@ -285,7 +285,7 @@ describe("parking threads", () => {
 
   // Parked rows share the status vocabulary: a settled thread that failed
   // says so rather than falling back to its age.
-  it("shows a settled row's status instead of its age", async () => {
+  it("keeps a settled row’s clock alongside its accessible status", async () => {
     const now = Date.now();
     renderSlot(inbox, listProps, {
       sidebarThreads: {
@@ -321,7 +321,7 @@ describe("parking threads", () => {
     fireEvent.click(within(shelf).getByRole("button", { expanded: false }));
     const row = within(shelf).getByText("Settled failure").closest("li")!;
     expect(within(row).getByText("Failed").className).toContain("text-[color:var(--bb-sidebar-tone-error)]");
-    expect(within(row).queryByText("3h")).toBeNull();
+    expect(within(row).getByText("3h").dataset.threadClock).toBe("idle");
     expect(within(row).getByRole("button", { name: "Un-settle thread" })).toBeDefined();
   });
 

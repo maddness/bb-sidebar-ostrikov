@@ -42,6 +42,18 @@ const portSnapshotSchema = z.object({
 
 export type PortSnapshot = z.infer<typeof portSnapshotSchema>;
 
+export const reviewBadgeSchema = z.enum(["LGTM", "MRGD"]).nullable();
+
+const progressInputSchema = z.object({ threadIds: z.array(z.string().trim().min(1).max(255)).min(1).max(64) }).strict();
+const progressLineSchema = z.string().max(46).nullable();
+const threadProgressSchema = z
+  .object({
+    line: progressLineSchema,
+    replyAt: z.number().int().nonnegative().nullable(),
+  })
+  .strict();
+export type ThreadProgressResult = z.infer<typeof threadProgressSchema>;
+
 export const threadPullRequestSchema = z
   .object({
     url: z.string(),
@@ -159,6 +171,8 @@ export const sidebarSettingsSchema = z
     keepWokeThreadsFull: z.boolean(),
     compactWorkingThreads: z.boolean(),
     workingShelf: z.boolean(),
+    aiProgress: z.boolean(),
+    automationExcludedThreadIds: orderedThreadIdsSchema,
     dockShelves: z.boolean(),
     projectColorsEnabled: z.boolean(),
     projectColorDisplay: z.enum(PROJECT_COLOR_DISPLAYS),
@@ -221,6 +235,19 @@ export const bbSidebarRpcContract = defineRpcContract({
     input: z.object({ environmentIds: z.array(z.string().trim().min(1).max(255)).min(1).max(500) }).strict(),
     output: portSnapshotSchema,
   },
+  // Tabs opened before clocks were added call charAt on each non-null value.
+  getThreadProgress: {
+    input: progressInputSchema,
+    output: z.record(z.string(), progressLineSchema),
+  },
+  getThreadProgressWithTime: {
+    input: progressInputSchema,
+    output: z.record(z.string(), threadProgressSchema),
+  },
+  getArcanumReviews: {
+    input: z.object({ keys: z.array(z.string().min(1)).max(500) }).strict(),
+    output: z.record(z.string(), reviewBadgeSchema),
+  },
   getThreadPullRequests: {
     input: threadIdSchema.strict(),
     output: z.object({ pullRequests: z.array(threadPullRequestSchema) }).strict(),
@@ -274,6 +301,10 @@ export const bbSidebarRpcContract = defineRpcContract({
     // Save only edited fields. Full payloads from older clients remain valid.
     input: sidebarSettingsSchema.partial(),
     output: sidebarSettingsSchema,
+  },
+  listAutomationTargets: {
+    input: z.object({ spawnedThreadIds: orderedThreadIdsSchema.optional() }).strict(),
+    output: z.array(z.string().min(1)),
   },
   listLifecycle: {
     input: z.object({}),

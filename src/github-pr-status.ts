@@ -30,6 +30,7 @@ export interface EnvironmentPullRequest {
   title: string;
   url: string;
   state: PullRequestState;
+  review?: { state: string };
   attention: PullRequestAttention;
   updatedAt: string;
 }

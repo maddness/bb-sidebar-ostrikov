@@ -13,15 +13,15 @@ import {
   type ThreadShelf,
   waitsForScheduledContinue,
 } from "./lifecycle";
-import { shelfRowIds } from "./inbox";
+import { automationSpawnIds, shelfRowIds } from "./inbox";
 import { ancestorsOfAskingThreads } from "./child-status";
 
 type CliHandlers = Pick<
   ServerHandlers,
   "pin" | "park" | "resume" | "settle" | "unsettle" | "snooze" | "unsnooze" | "setThreadParent"
->;
+> & { listAutomationTargets(input: { spawnedThreadIds: string[] }): Promise<string[]> };
 
-const SHELVES = ["active", "snoozed", "settled", "parked"] as const;
+const SHELVES = ["active", "automations", "snoozed", "settled", "parked"] as const;
 
 const threadOption = {
   thread: {
@@ -150,8 +150,24 @@ export function createServerCli(
           json: { type: "boolean", description: "Emit JSON: { threads, total, offset, nextOffset }" },
         },
         async run({ options }, ctx) {
-          const matching = (await loadShelves()).placed
+          // Automations is a view of live rows. Resume still acts on the
+          // lifecycle shelf, even when the Automations plugin is unavailable.
+          const { placed } = await loadShelves();
+          const candidates = placed
+            .filter(
+              ({ thread, rowThread, shelf }) => thread === rowThread && shelf === "active" && thread.pinnedAt === null,
+            )
+            .map(({ thread }) => thread);
+          const targets = new Set(
+            await handlers.listAutomationTargets({ spawnedThreadIds: automationSpawnIds(candidates) }).catch(() => []),
+          );
+          const matching = placed
             .filter(({ thread }) => options.all || !ctx.projectId || thread.projectId === ctx.projectId)
+            .map((entry) =>
+              entry.shelf === "active" && entry.rowThread.pinnedAt === null && targets.has(entry.rowThread.id)
+                ? { ...entry, shelf: "automations" as const }
+                : entry,
+            )
             .filter(({ shelf }) => !options.state || shelf === options.state)
             // Ties break by id so pages stay stable between calls.
             .sort(

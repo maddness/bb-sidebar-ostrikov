@@ -98,7 +98,7 @@ describe("sidebar settings", () => {
 
   it("limits stripes by display mode while keeping all project names colored", async () => {
     localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-    localStorage.setItem("bb-sidebar:single-thread-project-grouping:v1", "false");
+
     localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ settled: true, archived: true }));
     let settings = {
       ...defaultSidebarSettings,
@@ -151,8 +151,8 @@ describe("sidebar settings", () => {
       await rendered.emitRealtime("sidebar-settings", {});
       await waitFor(() => {
         assertColor(group, display !== "none");
-        assertColor(row("Full card"), display === "all" || display === "full");
-        assertColor(row("Compact card"), display === "all");
+        assertColor(screen.getByRole("region", { name: "single project" }), display !== "none");
+        assertColor(screen.getByRole("region", { name: "busy project" }), display !== "none");
         assertColor(row("Settled row"), display === "all");
       });
       expect(within(group).getByRole("list").querySelector("[data-project-stripe]")).toBeNull();
@@ -162,11 +162,11 @@ describe("sidebar settings", () => {
     }
     fireEvent.keyDown(screen.getByRole("button", { name: /Sort active threads/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("radio", { name: "Manual order" }), { detail: 1 });
-    await waitFor(() => expect(screen.queryByRole("region", { name: "group project" })).toBeNull());
-    expect(document.querySelector("[data-project-stripe]")).toBeNull();
-    for (const title of ["First grouped", "Second grouped", "Full card", "Compact card", "Settled row"]) {
-      assertColor(row(title), false);
+    for (const name of ["group", "single", "busy"]) {
+      assertColor(screen.getByRole("region", { name: name + " project" }), false);
     }
+    assertColor(row("Settled row"), false);
+    expect(document.querySelector("[data-project-stripe]")).toBeNull();
     settings = { ...settings, projectColorsEnabled: false };
     await rendered.emitRealtime("sidebar-settings", {});
     await waitFor(() => expect(document.querySelector(".bb-sidebar-project-name")).toBeNull());

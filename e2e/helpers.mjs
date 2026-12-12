@@ -30,7 +30,7 @@ export const test = base.extend({
     page.on("console", (message) => {
       if (
         message.type() === "error" &&
-        /\[plugin:bb-sidebar\]|is not a function|ReferenceError|TypeError/.test(message.text())
+        /\[plugin:bb-sidebar-ostrikov\]|is not a function|ReferenceError|TypeError/.test(message.text())
       ) {
         errors.push(message.text());
       }
@@ -49,7 +49,9 @@ export async function cli(args) {
 }
 
 export async function rpc(request, method, input = {}) {
-  const response = await request.post(`${fixture.url}/api/v1/plugins/bb-sidebar/rpc/${method}`, { data: input });
+  const response = await request.post(`${fixture.url}/api/v1/plugins/bb-sidebar-ostrikov/rpc/${method}`, {
+    data: input,
+  });
   expect(response.ok(), `RPC ${method}: ${await response.text()}`).toBe(true);
   const payload = await response.json();
   expect(payload.ok, `RPC ${method} failed`).toBe(true);

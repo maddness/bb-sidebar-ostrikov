@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ProjectViewUnit } from "./inbox-layout";
+import type { ProjectViewGroup } from "./inbox-layout";
 import type { ThreadReorderControls } from "./ThreadCard";
 import { environmentLabel } from "./environment-groups";
 import { Icon } from "./components/Icon";
@@ -13,7 +13,7 @@ export function EnvironmentGroup({
   reorder,
   children,
 }: {
-  unit: Extract<ProjectViewUnit, { kind: "group" }>;
+  unit: ProjectViewGroup;
   onToggle: () => void;
   reorder: ThreadReorderControls;
   children: ReactNode;

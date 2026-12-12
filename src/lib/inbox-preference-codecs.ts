@@ -1,7 +1,7 @@
 import { isActiveSortMode } from "../inbox-layout";
 import type { ActiveSortMode } from "../inbox-layout";
 import type { ShelfExpansionState } from "../ThreadInboxView";
-import { MAX_CHILD_EXPANSION, pruneChildExpansion } from "./safe-storage";
+import { pruneChildExpansion } from "./safe-storage";
 import { readStorageRaw } from "./storage-codec";
 import { STORAGE_KEYS } from "./storage-keys";
 import type { PreferenceCodec } from "./use-persisted-preference";
@@ -34,11 +34,6 @@ export const environmentGroupingCodec: PreferenceCodec<boolean> = {
   encode: String,
 };
 
-export const singleThreadProjectGroupingCodec: PreferenceCodec<boolean> = {
-  ...environmentGroupingCodec,
-  fallback: () => true,
-};
-
 export const projectCollapseCodec: PreferenceCodec<Set<string>> = {
   fallback: () => new Set(),
   decode: (stored) => {
@@ -49,21 +44,30 @@ export const projectCollapseCodec: PreferenceCodec<Set<string>> = {
   encode: (value) => JSON.stringify([...value]),
 };
 
-export const childExpansionCodec: PreferenceCodec<Set<string>> = {
-  ...projectCollapseCodec,
+export type ChildExpansion = "expanded" | "collapsed";
+
+export const childExpansionCodec: PreferenceCodec<Map<string, ChildExpansion>> = {
+  fallback: () => new Map(),
   decode: (stored) => {
     if (!stored) return null;
     const parsed: unknown = JSON.parse(stored);
     if (!Array.isArray(parsed)) return null;
-    const ids = parsed.filter((value): value is string => typeof value === "string");
-    // Trim before deduplication, matching the older stored-array reader.
-    return new Set(ids.length > MAX_CHILD_EXPANSION ? ids.slice(-MAX_CHILD_EXPANSION) : ids);
+    // Legacy strings represent expanded parents. Explicit collapses are tagged.
+    const entries = parsed.flatMap<[string, ChildExpansion]>((value: unknown) => {
+      if (typeof value === "string") return [[value, "expanded"]];
+      if (Array.isArray(value) && typeof value[0] === "string" && value[1] === "collapsed") {
+        return [[value[0], "collapsed"]];
+      }
+      return [];
+    });
+    return new Map(pruneChildExpansion(entries));
   },
-  prune: (value) => new Set(pruneChildExpansion([...value])),
+  encode: (value) => JSON.stringify([...value].map(([id, state]) => (state === "expanded" ? id : [id, state]))),
+  prune: (value) => new Map(pruneChildExpansion([...value])),
 };
 
 const DEFAULT_SHELF_EXPANSION: ShelfExpansionState = {
-  active: true,
+  automations: false,
   pinned: true,
   working: true,
   inactive: false,
@@ -77,8 +81,7 @@ export const shelfExpansionCodec: PreferenceCodec<ShelfExpansionState> = {
     if (!stored) return null;
     const parsed = JSON.parse(stored) as Partial<ShelfExpansionState>;
     return {
-      // Older shapes did not include independently collapsible Active or Pinned.
-      active: parsed.active !== false,
+      automations: parsed.automations === true,
       pinned: parsed.pinned !== false,
       working: parsed.working !== false,
       inactive: parsed.inactive === true,

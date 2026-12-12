@@ -106,6 +106,22 @@ function mount({
 }
 
 describe("sidebar rate-limit recovery", () => {
+  it.each([
+    [warning, "Continue at 5pm"],
+    [scheduled, "Cancel scheduled Continue"],
+    [{ ...warning, resetsAt: null }, "Schedule…"],
+  ] as const)("offers the recovery action in the row menu %#", async (initial, label) => {
+    const { scheduleCall, cancelCall } = mount({ initial });
+    const row = await screen.findByText("Limited work");
+    await screen.findByText(initial.scheduled ? "Scheduled · 5pm" : "Limit reached");
+    fireEvent.contextMenu(row);
+    fireEvent.click(await screen.findByRole("menuitem", { name: label }));
+    if (initial.scheduled) await waitFor(() => expect(cancelCall).toHaveBeenCalledOnce());
+    else if (initial.resetsAt === null)
+      expect(await screen.findByLabelText("Continue at a time on this device")).toBeDefined();
+    else await waitFor(() => expect(scheduleCall).toHaveBeenCalledOnce());
+  });
+
   it("schedules into Snoozed and cancellation returns to Active through the real server", async () => {
     const now = Date.now();
     const limited = thread({
@@ -203,11 +219,11 @@ describe("sidebar rate-limit recovery", () => {
     expect(slot.inspection.navigateCalls).toHaveLength(0);
   });
   it.each(["full", "compact-all"])(
-    "keeps a read thread's limit visible and schedules with one click (%s)",
+    "announces a read thread's limit without a badge and schedules with one click (%s)",
     async (display) => {
       const gate = deferred<ThreadLimitState>();
       const { slot, scheduleCall, cancelCall } = mount({ display, schedule: () => gate.promise });
-      expect(await screen.findByText("Limit reached")).toBeDefined();
+      expect((await screen.findByText("Limit reached")).classList.contains("sr-only")).toBe(true);
       const button = screen.getByRole("button", { name: "Continue at 5pm for Limited work" });
       expect(button.closest("[data-limit-control]")).not.toBeNull();
       button.focus();
@@ -218,7 +234,7 @@ describe("sidebar rate-limit recovery", () => {
       expect(button.getAttribute("aria-disabled")).toBe("true");
       expect(button.getAttribute("aria-busy")).toBe("true");
       await act(async () => gate.resolve(scheduled));
-      expect(await screen.findByText("Scheduled · 5pm")).toBeDefined();
+      expect((await screen.findByText("Scheduled · 5pm")).classList.contains("sr-only")).toBe(true);
       expect(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" })).toBe(button);
       expect(document.activeElement).toBe(button);
       fireEvent.click(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" }));

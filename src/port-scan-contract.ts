@@ -6,11 +6,16 @@ import {
   closePortsResultSchema,
   portCloseScopeSchema,
   threadPullRequestSchema,
+  reviewBadgeSchema,
 } from "./contract";
 
 const rootSchema = z.object({ environmentId: z.string(), path: z.string().min(1) });
 export type PortRoot = z.infer<typeof rootSchema>;
 export const portScanContract = defineRpcContract({
+  progressCompletion: {
+    input: z.object({ prompt: z.string().min(1).max(12000) }).strict(),
+    output: z.string().nullable(),
+  },
   timeZone: {
     input: z.object({}).strict(),
     output: z.object({ timeZone: z.string().nullable() }),
@@ -32,6 +37,10 @@ export const portScanContract = defineRpcContract({
   },
   // The plugin's only host entry, so it also runs `gh` where the thread's
   // workspace (and its GitHub sign-in) lives.
+  arcanumReviews: {
+    input: z.object({ branches: z.array(z.string().regex(/^users\/[\w.-]+\/[\w.-]+$/)).max(500) }),
+    output: z.record(z.string(), reviewBadgeSchema),
+  },
   pullRequests: {
     input: z.object({ urls: z.array(z.string().url()).min(1).max(200) }),
     output: z.object({ pullRequests: z.array(threadPullRequestSchema) }),

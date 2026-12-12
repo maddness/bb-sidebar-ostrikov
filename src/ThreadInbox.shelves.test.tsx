@@ -36,7 +36,7 @@ describe("parking threads", () => {
     expect(within(shelf).getByText("2h")).toBeDefined();
     expect(within(shelf).getByLabelText("bb · Later")).toBeDefined();
     expect(within(shelf).getByText("bb").className).toContain("text-muted-foreground/50");
-    expect(within(shelf).getByText("·").className).toContain("text-sm");
+    expect(within(shelf).queryByText("·")).toBeNull();
     expect(within(shelf).getByText("Later").className).toContain("text-foreground/80");
     expect(within(shelf).getByLabelText("Wake thread now")).toBeDefined();
   });
@@ -104,7 +104,7 @@ describe("parking threads", () => {
     inactiveShelf = screen.getByRole("region", { name: "Inactive" });
     settledShelf = await screen.findByRole("region", { name: "Settled" });
     snoozedShelf = await screen.findByRole("region", { name: "Snoozed" });
-    expect(within(activeShelf).getByRole("button", { name: /^Active/, expanded: false })).toBeDefined();
+    expect(within(activeShelf).getByRole("button", { name: /^bb /, expanded: false })).toBeDefined();
     expect(within(inactiveShelf).getByRole("button", { expanded: true })).toBeDefined();
     expect(within(settledShelf).getByRole("button", { expanded: true })).toBeDefined();
     expect(within(snoozedShelf).getByRole("button", { expanded: true })).toBeDefined();

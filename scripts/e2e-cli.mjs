@@ -18,7 +18,7 @@ async function sidebar(argv, threadId) {
   return result;
 }
 async function rows() {
-  const response = await fetch(`${server.url}/api/v1/plugins/bb-sidebar/rpc/listLifecycle`, {
+  const response = await fetch(`${server.url}/api/v1/plugins/bb-sidebar-ostrikov/rpc/listLifecycle`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: "{}",

@@ -80,12 +80,12 @@
   --bb-sidebar-tone-working: var(--bb-sidebar-sky-600);
   --bb-sidebar-tone-draft: var(--bb-sidebar-amber-700);
 
-  --bb-sidebar-woke: var(--bb-sidebar-amber-700);
-
   --bb-sidebar-badge-failed-fg: var(--bb-sidebar-red-700);
   --bb-sidebar-badge-failed-bg: var(--bb-sidebar-red-100);
   --bb-sidebar-badge-needs-you-fg: var(--bb-sidebar-amber-700);
   --bb-sidebar-badge-needs-you-bg: var(--bb-sidebar-amber-100);
+  --bb-sidebar-badge-merged-fg: var(--bb-sidebar-violet-700);
+  --bb-sidebar-badge-merged-bg: var(--bb-sidebar-violet-100);
   --bb-sidebar-badge-done-fg: var(--bb-sidebar-emerald-700);
   --bb-sidebar-badge-done-bg: var(--bb-sidebar-emerald-100);
   --bb-sidebar-badge-working-fg: var(--bb-sidebar-sky-700);
@@ -141,12 +141,12 @@
   --bb-sidebar-tone-working: var(--bb-sidebar-sky-400);
   --bb-sidebar-tone-draft: var(--bb-sidebar-amber-300);
 
-  --bb-sidebar-woke: var(--bb-sidebar-amber-300);
-
   --bb-sidebar-badge-failed-fg: var(--bb-sidebar-red-300);
   --bb-sidebar-badge-failed-bg: color-mix(in oklab, var(--bb-sidebar-red-950) 60%, transparent);
   --bb-sidebar-badge-needs-you-fg: var(--bb-sidebar-amber-300);
   --bb-sidebar-badge-needs-you-bg: color-mix(in oklab, var(--bb-sidebar-amber-950) 60%, transparent);
+  --bb-sidebar-badge-merged-fg: var(--bb-sidebar-violet-300);
+  --bb-sidebar-badge-merged-bg: color-mix(in oklab, var(--bb-sidebar-violet-950) 60%, transparent);
   --bb-sidebar-badge-done-fg: var(--bb-sidebar-emerald-300);
   --bb-sidebar-badge-done-bg: color-mix(in oklab, var(--bb-sidebar-emerald-950) 60%, transparent);
   --bb-sidebar-badge-working-fg: var(--bb-sidebar-sky-300);
@@ -273,6 +273,27 @@
   color: var(--bb-sidebar-project-text-light);
 }
 
+/* The label supplies its theme color and reserves room for the working dot. */
+[data-bb-sidebar-root] [data-project-working] {
+  position: relative;
+  display: inline-flex;
+  margin-inline-end: var(--bb-sidebar-working-dot-space, 10px);
+  overflow: visible;
+}
+
+[data-bb-sidebar-root] [data-project-working]::after {
+  content: "";
+  display: var(--bb-sidebar-working-dot-display, block);
+  position: absolute;
+  inset-inline-start: calc(100% + 4px);
+  inset-block-start: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  translate: 0 -50%;
+  background-color: var(--project-label-fill, var(--bb-sidebar-project, currentColor));
+}
+
 .dark .bb-sidebar-project-name,
 .dark .bb-sidebar-project-monogram {
   color: var(--bb-sidebar-project-text-dark);
@@ -302,4 +323,273 @@
 [data-sonner-toast][data-styled="true"].bb-sidebar-toast [data-button]:hover {
   background: var(--accent);
   color: var(--accent-foreground);
+}
+
+/* Park and Settle are confirmed by the card moving to its shelf. */
+.bb-sidebar-silent-toast {
+  display: none !important;
+}
+
+/* Only the dedicated clock is visible. The working-time plugin still
+ * needs its elapsed marker to tint the row blue. */
+[data-bb-sidebar-root] {
+  --bb-sidebar-weekly-share-display: none;
+
+  & [data-thread-status] :is([data-run-time], [data-bb-working-elapsed]),
+  & [data-thread-status]:has([data-run-time]):not(:has(button)) {
+    display: none;
+  }
+
+  & [data-bb-thread-badges] > .bb-thread-share {
+    display: var(--bb-sidebar-weekly-share-display);
+  }
+}
+
+/* One flexible text column and two intrinsic badge columns. Empty tracks
+ * take no height. The flexible row above the disclosure absorbs extra room
+ * when a long title or status wraps. */
+[data-bb-sidebar-root]
+:is([data-parent-card], [data-child-thread-row], [data-thread-footer="compact"]:not([data-child-thread-id])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, fit-content(clamp(40px, 12%, 56px)));
+  grid-template-rows: repeat(9, max-content) 1fr max-content;
+  gap: 0 3px;
+  align-items: center;
+  justify-items: end;
+  min-width: 0;
+  height: auto;
+  padding-block: 6px;
+
+  /* Keep the mounting points used by the model and quota plugin. */
+  & > :is([data-thread-footer=""], [data-thread-footer-badges]):not([data-child-thread-id]),
+  & [data-bb-thread-badges] {
+    display: contents;
+  }
+
+  & > [data-child-thread-id] {
+    display: grid;
+    grid-area: 1 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    place-self: stretch;
+    justify-items: end;
+    align-items: center;
+    gap: inherit;
+  }
+
+  & [data-thread-copy] {
+    grid-area: 1 / 1 / -1 / 2;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
+    justify-self: stretch;
+    justify-content: center;
+    min-width: 0;
+    padding-inline-end: 4px;
+    gap: 2px;
+    text-align: start;
+  }
+
+  & [data-row-emphasis] {
+    flex: none;
+    margin: 0;
+    display: block;
+    line-height: 18px;
+  }
+  & [data-thread-copy] > span:not([data-progress-line], [hidden]),
+  & [data-row-emphasis] > span,
+  & [data-progress-line] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    flex: none;
+  }
+
+  & [data-progress-line] {
+    line-height: 16px;
+    font-weight: 400;
+    font-style: italic;
+
+    &::before {
+      content: "– ";
+      font-style: normal;
+    }
+  }
+  & [data-progress-line="running"] {
+    color: var(--foreground);
+  }
+  & [data-progress-line="waiting"] {
+    color: var(--bb-sidebar-badge-needs-you-fg);
+  }
+  & [data-progress-line="failed"] {
+    color: var(--bb-sidebar-tone-error);
+  }
+
+  & [data-bb-thread-badges] > .bb-thread-share {
+    min-width: 0;
+    max-width: 100%;
+    padding: 1px 3px;
+    font-size: 10px;
+    line-height: 14px;
+    margin-block: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Keep technical details in the hover card. Only target direct
+   * indicators, never the glyphs inside buttons or the child disclosure.
+   * The external badges plugin appends model and quota in one wrapper. */
+  & [data-bb-thread-badges] > .bb-thread-model,
+  & [data-child-provider-icon],
+  &
+    :is([data-thread-footer], [data-thread-footer-badges], [data-child-card-metadata])
+    > :is(
+      [role="img"],
+      [data-icon="Computer"],
+      [data-icon="FolderGit"],
+      [data-icon="GitBranch"],
+      span:has(> [data-icon="Computer"]),
+      span.font-mono[aria-label],
+      a[target="_blank"]
+    ) {
+    display: none;
+  }
+
+  /* Clock and review use fixed rows. The last row is reserved for children. */
+  & [data-thread-clock],
+  & [data-review-badge] {
+    grid-column: 2 / -1;
+    place-self: start end;
+    height: 15px;
+    padding-inline: 5px;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 15px;
+    white-space: nowrap;
+  }
+
+  & [data-thread-clock] {
+    grid-row: 1;
+    background: color-mix(in oklab, var(--muted-foreground) 12%, transparent);
+    color: var(--muted-foreground);
+  }
+
+  & [data-thread-clock="working"] {
+    background: white;
+    color: #214e78;
+  }
+
+  & [data-review-badge] {
+    grid-row: 2;
+    margin-block-start: 2px;
+  }
+
+  /* The keyboard and hover actions stay available without an empty row. */
+  & [data-thread-status]:not(:has([data-run-time], [data-row-status])):not(:focus-within) {
+    height: auto;
+  }
+
+  &:not(:hover):not(:focus-within) [data-limit-control] {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+  & [data-thread-status] {
+    order: -2;
+    min-width: 0;
+    max-width: 100%;
+  }
+  & .bb-thread-share {
+    order: -1;
+  }
+
+  & [data-thread-project],
+  & [data-thread-status]:has([data-limit-control]),
+  & [data-shelf-time] {
+    grid-column: 2 / -1;
+    max-width: 84px;
+  }
+
+  & :is([data-thread-control="child-badge"], [data-child-disclosure], [data-child-card-metadata]) {
+    position: relative;
+    grid-area: -2 / 2 / -1 / -1;
+    align-self: end;
+    justify-self: end;
+    margin: 0;
+  }
+  & [data-child-card-metadata]:empty {
+    display: none;
+  }
+  & [data-thread-control="child-badge"] {
+    height: 16px;
+    gap: 2px;
+    padding-inline: 4px;
+    font-size: 10px;
+    line-height: 14px;
+  }
+
+  & [data-thread-control="child-badge"]::before {
+    content: "";
+    position: absolute;
+    inset: -2px 0;
+  }
+
+  & [data-thread-control="child-badge"] svg,
+  & [data-child-card-metadata] button[aria-expanded] svg {
+    width: 10px;
+    height: 10px;
+  }
+  & [data-child-card-metadata] button[aria-expanded] {
+    height: 20px;
+    margin-inline-end: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  & [data-child-card-metadata] button[aria-expanded] > span {
+    height: 16px;
+    min-width: 0;
+    font-size: 10px;
+  }
+  & :is([data-thread-control="child-badge"], [data-child-disclosure]) {
+    margin-block-start: 2px;
+  }
+  & [data-child-disclosure] [data-thread-control="child-badge"] {
+    margin-block-start: 0;
+  }
+  & [data-shelf-time] > span:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+[data-bb-sidebar-root] :is([data-thread-footer="compact"]:not([data-child-thread-id]), [data-child-compact]) {
+  padding-block: 4px;
+  min-height: 32px;
+}
+
+/* On touch screens the actions stay visible. Give them a row of their own
+ * instead of pushing the timer, two buttons and an icon into one track. */
+@media (hover: none) {
+  [data-bb-sidebar-root] [data-thread-status]:has(.bb-sidebar-settle):not(:has([data-limit-control])) {
+    display: contents;
+    & > span:first-child {
+      order: -2;
+    }
+    & > span:has(.bb-sidebar-settle) {
+      grid-column: 2 / -1;
+      order: 1;
+    }
+  }
+}
+
+@media (hover: hover) {
+  [data-bb-sidebar-root] [data-parent-card]:is(:hover, :focus-within) [data-thread-status]:has(.bb-sidebar-settle) {
+    min-width: 44px;
+  }
 }

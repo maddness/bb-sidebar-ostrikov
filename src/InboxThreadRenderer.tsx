@@ -1,3 +1,4 @@
+import type { ChildExpansion } from "./lib/inbox-preference-codecs";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ThreadCard, type ThreadReorderControls } from "./ThreadCard";
 import { memo, useCallback } from "react";
@@ -22,7 +23,7 @@ const InboxThread = memo(function InboxThread({
   renameShelf,
   showEnvironment,
   isWoke,
-  childrenExpanded,
+  childExpansion,
   threadReorderControls,
   activeSortMode,
 }: {
@@ -34,7 +35,7 @@ const InboxThread = memo(function InboxThread({
   renameShelf: "active" | "working" | "inactive";
   showEnvironment: boolean;
   isWoke: boolean;
-  childrenExpanded: boolean;
+  childExpansion?: ChildExpansion;
   threadReorderControls: ReorderControls;
   activeSortMode: ActiveSortMode;
 }) {
@@ -64,7 +65,7 @@ const InboxThread = memo(function InboxThread({
       canPark={lifecycle.canPark(thread)}
       onRenamingChange={onRenamingChange}
       childThreads={childrenByParentId.get(thread.id) ?? NO_CHILDREN}
-      childrenExpanded={childrenExpanded}
+      childExpansion={childExpansion}
       reorder={
         !reorderable ||
         (shelf === "pinned" && thread.pinSortKey == null) ||
@@ -84,12 +85,12 @@ const InboxThread = memo(function InboxThread({
 
 export function createInboxThreadRenderer({
   wokeThreadIds,
-  expandedChildParentIds,
+  childExpansionByParent,
   threadReorderControls,
   activeSortMode,
 }: {
   wokeThreadIds: ReadonlySet<string>;
-  expandedChildParentIds: ReadonlySet<string>;
+  childExpansionByParent: ReadonlyMap<string, ChildExpansion>;
   threadReorderControls: ReorderControls;
   activeSortMode: ActiveSortMode;
 }) {
@@ -112,7 +113,7 @@ export function createInboxThreadRenderer({
       renameShelf={renameShelf}
       showEnvironment={showEnvironment}
       isWoke={wokeThreadIds.has(thread.id)}
-      childrenExpanded={expandedChildParentIds.has(thread.id)}
+      childExpansion={childExpansionByParent.get(thread.id)}
       threadReorderControls={threadReorderControls}
       activeSortMode={activeSortMode}
     />

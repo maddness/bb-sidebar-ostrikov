@@ -98,6 +98,14 @@ export function visibleInboxThreads(threads: readonly PluginSidebarThread[]): Pl
   return threads.filter((thread) => !thread.isArchived);
 }
 
+/** Origin only identifies candidates. Their schedules may have been disabled or deleted. */
+export function automationSpawnIds(threads: readonly Pick<PluginSidebarThread, "id" | "originPluginId">[]): string[] {
+  return threads
+    .filter((thread) => thread.originPluginId === "automations")
+    .map((thread) => thread.id)
+    .sort();
+}
+
 /** Pinned first (they are the user's own ordering), then the static sort. */
 export function partitionPinned(threads: readonly PluginSidebarThread[]): {
   pinned: PluginSidebarThread[];

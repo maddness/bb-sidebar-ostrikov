@@ -43,6 +43,8 @@ const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
   keepWokeThreadsFull: "Sidebar layout",
   compactWorkingThreads: "Sidebar layout",
   workingShelf: "Sidebar layout",
+  aiProgress: "Sidebar layout",
+  automationExcludedThreadIds: "Sidebar layout",
   dockShelves: "Sidebar layout",
   projectColorsEnabled: "Project appearance",
   projectColorDisplay: "Project appearance",

@@ -305,6 +305,8 @@ it.each(snapshots)(
     ]) {
       expect(within(screen.getByRole("region", { name })).getByText(`Golden ${id}`)).toBeDefined();
     }
+    const project = screen.getByRole("region", { name: "Sidebar project" });
+    fireEvent.click(within(project).getByRole("button", { name: /^Sidebar/, expanded: false }));
     expect(screen.getByText("Golden expanded-child")).toBeDefined();
     // Both stored expansions now show: the Active override's, and the Settled
     // parent's, which releases before shelf children kept but never drew.
@@ -342,9 +344,7 @@ it.each(snapshots)(
     expect(settingsSlot.rpcReplies).toEqual([]);
     // The bridge is still blocked: no server read or policy reply can replace cache state.
     expect(wired.db.prepare("SELECT COUNT(*) AS n FROM thread_lifecycle").get()).toEqual({ n: 0 });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Sort active threads: Manual order" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("radio", { name: "Project" }));
-    const project = screen.getByRole("region", { name: "Sidebar project" });
+    fireEvent.click(within(project).getByRole("button", { name: /^Sidebar/, expanded: true }));
     expect(
       within(project)
         .getByRole("button", { name: /^Sidebar/ })

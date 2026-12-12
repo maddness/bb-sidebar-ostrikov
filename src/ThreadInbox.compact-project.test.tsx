@@ -47,18 +47,28 @@ describe("Compact project display", () => {
         await waitFor(() => {
           for (const title of ["Working thread", "Full pinned thread", "Parked thread"]) {
             const card = row(title);
+            if (title === "Working thread" && display !== "working-shelf") {
+              expect(within(card).queryByText("Sidebar project")).toBeNull();
+              expect(
+                screen.getByRole("button", { name: "Sidebar project (1)" }).querySelector("[data-letter]"),
+              ).not.toBeNull();
+              continue;
+            }
             const iconOnly = compactProjectIconOnly && title === "Working thread" && display !== "full";
             expect(within(card).getByText("Sidebar project").classList.contains("sr-only")).toBe(iconOnly);
             expect(card.querySelector("[data-letter]")).not.toBeNull();
-            if (iconOnly) expect(within(card).queryByText("·")).toBeNull();
-            else if (title === "Parked thread") expect(within(card).getByText("·")).toBeDefined();
+            const workingLabel = card.querySelector("[data-project-working]");
+            expect(workingLabel?.textContent ?? null).toBe(
+              title === "Working thread" && !iconOnly ? "Sidebar project" : null,
+            );
+            expect(within(card).queryByText("·")).toBeNull();
           }
         });
       }
     },
   );
 
-  it("limits icon-only projects to Active, Pinned, and Working when all cards are compact", async () => {
+  it("keeps the active icon in the header and icon-only rows in Pinned and Working when all cards are compact", async () => {
     const now = Date.now();
     renderSlot(inbox, listProps, {
       sidebarThreads: {
@@ -101,9 +111,15 @@ describe("Compact project display", () => {
         const row = within(region).getByText(`${shelf} thread`).closest("li")!;
         const iconOnly = ["Active", "Pinned", "Working"].includes(shelf);
         expect(row.querySelector(".h-8")).not.toBeNull();
+        if (shelf === "Active") {
+          expect(row.querySelector("[data-letter]")).toBeNull();
+          expect(within(region).getByText("Sidebar project")).toBeDefined();
+          continue;
+        }
         expect(row.querySelector("[data-letter]")).not.toBeNull();
         expect(within(row).getByText("Sidebar project").classList.contains("sr-only")).toBe(iconOnly);
-        expect(within(row).queryByText("·") !== null).toBe(!iconOnly);
+        expect(row.querySelector("[data-project-working]")).toBeNull();
+        expect(within(row).queryByText("·")).toBeNull();
       }
     });
   });

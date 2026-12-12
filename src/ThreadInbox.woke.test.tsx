@@ -17,9 +17,10 @@ vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 await loadInboxApp();
 
 describe("parking threads", () => {
-  it("keeps Woke beside the current card status and preserves its controls", async () => {
+  it("keeps wake acknowledgement and controls without a visible Woke label", async () => {
     const acknowledged: string[] = [];
     const now = Math.floor(Date.now() / 60_000) * 60_000;
+    vi.setSystemTime(now);
     window.localStorage.setItem("bb-sidebar:working-since:v1", JSON.stringify({ runtime: now - 5 * 60_000 }));
     const threads = [
       thread({
@@ -38,7 +39,7 @@ describe("parking threads", () => {
       thread({
         id: "idle",
         title: "Idle wake",
-        updatedAt: now - 31 * 60_000,
+        experimental_statusChangedAt: now - 31 * 60_000,
       }),
     ];
     let lifecycleRows = threads.map((candidate) => ({
@@ -72,7 +73,8 @@ describe("parking threads", () => {
     ] as const;
     for (const [title, status] of expected) {
       const row = (await screen.findByText(title)).closest("li")!;
-      expect(within(row).getByRole("button", { name: "Dismiss Woke marker" })).toBeDefined();
+      expect(within(row).queryByText("Woke")).toBeNull();
+      expect(within(row).getByRole("button", { name: "Dismiss Woke marker" }).classList.contains("sr-only")).toBe(true);
       expect(within(row).getByText(status)).toBeDefined();
     }
 

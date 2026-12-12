@@ -64,10 +64,10 @@ describe("shelf render isolation", () => {
     }
     expect(titleReads("active")).toBe(activeRenders);
     expect(titleReads("parked")).toBe(parkedRenders);
-    // An active-shelf toggle must also leave the loaded settled rows alone.
+    // A project toggle must also leave the loaded settled rows alone.
     const settledRenders = titleReads("settled-0");
     fireEvent.click(
-      within(screen.getByRole("region", { name: "Active" })).getByRole("button", { name: /^Active/, expanded: true }),
+      within(screen.getByRole("region", { name: "Active" })).getByRole("button", { name: /^bb /, expanded: true }),
     );
     expect(titleReads("settled-0")).toBe(settledRenders);
   });

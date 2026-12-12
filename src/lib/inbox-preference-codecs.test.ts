@@ -21,25 +21,43 @@ it("validates saved project selections and removes duplicate IDs", () => {
 });
 
 it("retains permissive set filtering and the existing array formats", () => {
-  for (const codec of [childExpansionCodec, projectCollapseCodec]) {
-    const decoded = decodeStoredValue('["a", 1, "b", "a"]', codec)!;
-    expect([...decoded]).toEqual(["a", "b"]);
-    expect(codec.encode(decoded)).toBe('["a","b"]');
-    for (const input of [null, "", "null", "{}", "invalid"]) expect(decodeStoredValue(input, codec)).toBeNull();
+  const raw = '["a", 1, "b", "a"]';
+  const projects = decodeStoredValue(raw, projectCollapseCodec)!;
+  const children = decodeStoredValue(raw, childExpansionCodec)!;
+  expect([...projects]).toEqual(["a", "b"]);
+  expect([...children]).toEqual([
+    ["a", "expanded"],
+    ["b", "expanded"],
+  ]);
+  expect(projectCollapseCodec.encode(projects)).toBe('["a","b"]');
+  expect(childExpansionCodec.encode(children)).toBe('["a","b"]');
+  for (const input of [null, "", "null", "{}", "invalid"]) {
+    expect(decodeStoredValue(input, projectCollapseCodec)).toBeNull();
+    expect(decodeStoredValue(input, childExpansionCodec)).toBeNull();
   }
+});
+
+it("stores explicit collapses alongside legacy expansions", () => {
+  const raw = '["older",["newer","collapsed"]]';
+  const states = childExpansionCodec.decode(raw)!;
+  expect([...states]).toEqual([
+    ["older", "expanded"],
+    ["newer", "collapsed"],
+  ]);
+  expect(childExpansionCodec.encode(states)).toBe(raw);
 });
 
 it("caps child expansion before deduplication on read and only on storage prune", () => {
   const ids = ["old", ...Array.from({ length: 100 }, () => "new")];
-  expect([...childExpansionCodec.decode(JSON.stringify(ids))!]).toEqual(["new"]);
-  const live = new Set(Array.from({ length: 102 }, (_, i) => String(i)));
-  expect(childExpansionCodec.prune!(live)).toEqual(new Set([...live].slice(-100)));
+  expect([...childExpansionCodec.decode(JSON.stringify(ids))!]).toEqual([["new", "expanded"]]);
+  const live = new Map(Array.from({ length: 102 }, (_, i) => [String(i), "expanded"] as const));
+  expect(childExpansionCodec.prune!(live)).toEqual(new Map([...live].slice(-100)));
   expect(live.size).toBe(102);
 });
 
 it("fills older shelf shapes and drops unknown keys without stricter primitive rejection", () => {
   expect(shelfExpansionCodec.decode('{"settled":true,"unknown":true}')).toEqual({
-    active: true,
+    automations: false,
     pinned: true,
     working: true,
     inactive: false,

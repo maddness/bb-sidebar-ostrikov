@@ -17,36 +17,31 @@ export function isActiveSortMode(value: string): value is ActiveSortMode {
   return ACTIVE_SORT_MODES.some((mode) => mode === value);
 }
 
-// Unless every project is grouped, a project needs this many Active threads
-// before it earns a header; below it, its thread stays an ordinary card in the
-// project's slot.
-const MIN_PROJECT_GROUP_SIZE = 2;
-
 /** How many threads a collapsed group hides with one kind of news. */
 export interface GroupAlert {
   kind: Exclude<ChildStatusKind, "working">;
   count: number;
 }
 
-export type ProjectViewUnit =
-  | Extract<ProjectUnit, { kind: "thread" }>
-  | (Omit<Extract<ProjectUnit, { kind: "group" }>, "children"> & {
-      expanded: boolean;
-      threadCount: number;
-      alerts: GroupAlert[];
-      children?: ProjectViewUnit[];
-    });
+type ThreadUnit = { kind: "thread"; key: string; thread: PluginSidebarThread };
 
-export type ProjectUnit =
-  | { kind: "thread"; key: string; thread: PluginSidebarThread }
-  | {
-      kind: "group";
-      key: string;
-      projectId: string;
-      threads: PluginSidebarThread[];
-      children?: ProjectUnit[];
-      environment?: NonNullable<PluginSidebarThread["environment"]>;
-    };
+export interface ProjectGroup {
+  kind: "group";
+  key: string;
+  projectId: string;
+  threads: PluginSidebarThread[];
+  children?: ProjectUnit[];
+  environment?: NonNullable<PluginSidebarThread["environment"]>;
+}
+
+export type ProjectUnit = ThreadUnit | ProjectGroup;
+
+export interface ProjectViewGroup extends Omit<ProjectGroup, "children"> {
+  expanded: boolean;
+  threadCount: number;
+  alerts: GroupAlert[];
+  children?: (ThreadUnit | ProjectViewGroup)[];
+}
 
 // Thread ids never take this form, so a project key cannot collide with one.
 const PROJECT_UNIT_KEY_PREFIX = "project:";
@@ -59,26 +54,21 @@ export function projectUnitKey(projectId: string): string {
  * The project view. Each project holds one slot, taken from the saved project
  * order, so a project stays put while its threads leave Active and come back.
  * Projects the order has not seen yet come first, in the order their first
- * threads appear. Threads keep the inbox order within their project. A project
- * with enough threads is drawn as a group; a smaller one is its lone thread,
- * unless `groupSingleThreads` draws every project as a group.
+ * threads appear. Threads keep the selected order within each project.
  */
 export function layoutActiveThreadsByProject(
   inbox: readonly PluginSidebarThread[],
   projectOrder: readonly string[] = [],
-  groupSingleThreads = false,
-): ProjectUnit[] {
-  const minGroupSize = groupSingleThreads ? 1 : MIN_PROJECT_GROUP_SIZE;
+): ProjectGroup[] {
   const threadsByProject = new Map<string, PluginSidebarThread[]>();
   for (const thread of inbox) {
     const threads = threadsByProject.get(thread.projectId);
     if (threads) threads.push(thread);
     else threadsByProject.set(thread.projectId, [thread]);
   }
-  return mergeProjectOrder(projectOrder, [...threadsByProject.keys()]).flatMap((projectId): ProjectUnit[] => {
+  return mergeProjectOrder(projectOrder, [...threadsByProject.keys()]).flatMap((projectId): ProjectGroup[] => {
     const threads = threadsByProject.get(projectId);
     if (!threads) return [];
-    if (threads.length < minGroupSize) return [{ kind: "thread", key: threads[0]!.id, thread: threads[0]! }];
     return [{ kind: "group", key: projectUnitKey(projectId), projectId, threads }];
   });
 }
@@ -88,11 +78,6 @@ export function mergeProjectOrder(saved: readonly string[], projectIds: readonly
   const known = new Set(saved);
   const unseen = projectIds.filter((projectId) => !known.has(projectId));
   return unseen.length ? [...new Set(unseen), ...saved] : [...saved];
-}
-
-/** The project a top-level unit of the project view stands for. */
-export function unitProjectId(unit: ProjectUnit): string {
-  return unit.kind === "thread" ? unit.thread.projectId : unit.projectId;
 }
 
 export function projectOrderUnits(units: readonly ProjectUnit[]): OrderUnit[] {

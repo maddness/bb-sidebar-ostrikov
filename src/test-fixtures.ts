@@ -12,6 +12,7 @@ export const idleSidebarThreadFields = {
   sourceThreadId: null,
   status: "idle",
   runtimeStatus: "idle",
+  experimental_statusChangedAt: 0,
   queuedWork: "none",
   pinnedAt: null,
   pinSortKey: null,

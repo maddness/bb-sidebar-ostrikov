@@ -1,11 +1,12 @@
 import type { ComponentProps, CSSProperties, HTMLAttributes, ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { InlineThreadTitle } from "./InlineThreadTitle";
-import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
+import { ProjectFavicon, ProjectLabel, ProjectStripe } from "./ProjectFavicon";
+import { ThreadReviewBadge } from "./ThreadCardContent";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { cn } from "./lib/utils";
 
-/** Shared one-line layout; callers own navigation, menus, and trailing actions. */
+/** Shared compact layout; callers own navigation, menus, and trailing actions. */
 export function CompactRow({
   thread,
   tone,
@@ -14,6 +15,7 @@ export function CompactRow({
   projectName,
   projectIconUrl,
   projectColor,
+  working = false,
   label,
   isActive,
   isSplitOpen = false,
@@ -25,6 +27,7 @@ export function CompactRow({
   linkProps,
   beforeContent,
   fadeContent = false,
+  progress,
   trailing,
 }: {
   thread: PluginSidebarThread;
@@ -34,6 +37,7 @@ export function CompactRow({
   projectName: string | null;
   projectIconUrl: string;
   projectColor?: CSSProperties;
+  working?: boolean;
   label: string;
   isActive: boolean;
   isSplitOpen?: boolean;
@@ -49,12 +53,14 @@ export function CompactRow({
   >;
   beforeContent?: ReactNode;
   fadeContent?: boolean;
+  progress?: ReactNode;
   trailing: ReactNode;
 }) {
   const muted = tone === "muted";
   return (
     <div
       {...rowProps}
+      data-thread-footer="compact"
       className={cn(
         muted
           ? "group/slim relative flex h-8 items-center gap-2 rounded-md px-2.5 text-xs transition-colors duration-150 ease-out motion-reduce:transition-none"
@@ -95,6 +101,7 @@ export function CompactRow({
         />
       </ThreadDetailsTooltip>
       <span
+        data-thread-copy=""
         data-settle-fade={fadeContent ? "" : undefined}
         className={cn(
           "pointer-events-none relative flex min-w-0 flex-1 items-center gap-1",
@@ -103,16 +110,33 @@ export function CompactRow({
           muted && "group-hover/slim:text-foreground",
         )}
       >
+        <InlineThreadTitle
+          thread={thread}
+          editing={isRenaming}
+          onEditingChange={onRenamingChange}
+          className={
+            muted
+              ? cn(
+                  "min-w-0 flex-1 truncate font-normal",
+                  isActive ? "text-foreground" : "text-foreground/80 group-hover/slim:text-foreground",
+                )
+              : "min-w-0 flex-1 truncate text-foreground font-normal"
+          }
+        />
+        {progress}
+      </span>
+      <div data-thread-footer-badges="" className="pointer-events-none h-5 text-2xs text-muted-foreground">
         {showProject && projectName && !isRenaming ? (
-          <>
+          <span data-thread-project="" className="flex items-center gap-1 min-w-0 text-2xs">
             <ProjectFavicon projectId={thread.projectId} src={projectIconUrl} name={projectName} className="size-3" />
-            <span
+            <ProjectLabel
               style={projectColor}
+              working={working && !projectIconOnly}
               className={
                 projectIconOnly
                   ? "sr-only"
                   : cn(
-                      "max-w-[40%] shrink truncate",
+                      "shrink truncate",
                       projectColor
                         ? "bb-sidebar-project-name"
                         : !muted || isActive
@@ -122,37 +146,13 @@ export function CompactRow({
               }
             >
               {projectName}
-            </span>
-            {!projectIconOnly ? (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "shrink-0 text-sm leading-none",
-                  !muted || isActive
-                    ? "text-muted-foreground/60"
-                    : "text-muted-foreground/45 group-hover/slim:text-muted-foreground/60",
-                )}
-              >
-                ·
-              </span>
-            ) : null}
-          </>
+            </ProjectLabel>
+          </span>
         ) : null}
-        <InlineThreadTitle
-          thread={thread}
-          editing={isRenaming}
-          onEditingChange={onRenamingChange}
-          className={
-            muted
-              ? cn(
-                  "min-w-0 flex-1 truncate",
-                  isActive ? "text-foreground" : "text-foreground/80 group-hover/slim:text-foreground",
-                )
-              : cn("min-w-0 flex-1 truncate text-foreground", thread.isUnread && "font-medium")
-          }
-        />
-      </span>
-      {trailing}
+
+        {isRenaming ? null : <ThreadReviewBadge thread={thread} />}
+        {trailing}
+      </div>
     </div>
   );
 }

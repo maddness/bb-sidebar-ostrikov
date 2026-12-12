@@ -1,5 +1,6 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { ChildExpansion } from "./lib/inbox-preference-codecs";
 import type { LifecycleApi } from "./useLifecycle";
 
 /** A settle this close before the sidebar loaded still counts as new. */
@@ -13,7 +14,7 @@ const RECENT_SETTLE_MS = 60_000;
 export function useCollapseChildrenOnSettle(
   settled: readonly PluginSidebarThread[],
   lifecycle: Pick<LifecycleApi, "settledAtFor">,
-  setExpandedChildParentIds: Dispatch<SetStateAction<Set<string>>>,
+  setChildExpansionByParent: Dispatch<SetStateAction<Map<string, ChildExpansion>>>,
 ) {
   const startedAt = useRef(Date.now());
   const seen = useRef(new Map<string, number | null>());
@@ -30,11 +31,12 @@ export function useCollapseChildrenOnSettle(
       collapse.push(thread.id);
     }
     if (collapse.length === 0) return;
-    setExpandedChildParentIds((current) => {
-      if (!collapse.some((id) => current.has(id))) return current;
-      const next = new Set(current);
-      for (const id of collapse) next.delete(id);
+    setChildExpansionByParent((current) => {
+      const expanded = collapse.filter((id) => current.get(id) === "expanded");
+      if (expanded.length === 0) return current;
+      const next = new Map(current);
+      for (const id of expanded) next.delete(id);
       return next;
     });
-  }, [settled, lifecycle, setExpandedChildParentIds]);
+  }, [settled, lifecycle, setChildExpansionByParent]);
 }

@@ -20,3 +20,11 @@ export function relativeTimeLabel(timestamp: number, now: number): string {
   if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)}d`;
   return `${Math.floor(elapsed / (7 * DAY))}w`;
 }
+
+/** Sidebar clocks stay in days even for older conversations. */
+export function threadTimeLabel(timestamp: number, now: number): string {
+  const elapsed = now - timestamp;
+  if (elapsed < MINUTE) return "<1m";
+  if (elapsed >= DAY) return `${Math.floor(elapsed / DAY)}d`;
+  return relativeTimeLabel(timestamp, now);
+}

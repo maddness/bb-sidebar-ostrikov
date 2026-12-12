@@ -1,21 +1,19 @@
-import { Tooltip } from "./components/Tooltip";
+import { Icon } from "./components/Icon";
 
-/** "Woke" beside a snoozed thread that came back; clicking it dismisses the marker. */
+/** Opening the thread acknowledges its wake. Retain the separate keyboard action. */
 export function WokeMarker({ onDismiss }: { onDismiss: () => void }) {
   return (
-    <Tooltip label="Dismiss Woke marker">
-      <button
-        type="button"
-        aria-label="Dismiss Woke marker"
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onDismiss();
-        }}
-        className="pointer-events-auto text-2xs font-medium text-[color:var(--bb-sidebar-woke)] hover:underline"
-      >
-        Woke
-      </button>
-    </Tooltip>
+    <button
+      type="button"
+      aria-label="Dismiss Woke marker"
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDismiss();
+      }}
+      className="sr-only focus-visible:not-sr-only focus-visible:pointer-events-auto focus-visible:ring-1 focus-visible:ring-ring"
+    >
+      <Icon name="Check" aria-hidden className="size-3.5" />
+    </button>
   );
 }

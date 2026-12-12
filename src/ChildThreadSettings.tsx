@@ -26,7 +26,7 @@ export function ChildThreadSettings({ draft, update, status }: SettingsDraftSect
     <SettingsSection title="Child threads" status={status}>
       <SettingRow
         title="Show children that need attention"
-        description="Keep children with a status visible while their list is collapsed."
+        description="Preview children that need attention until you open or close their list."
         control={
           <Switch
             label="Show children that need attention"

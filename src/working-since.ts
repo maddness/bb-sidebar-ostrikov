@@ -5,22 +5,21 @@ import { readStoredValue, writeStoredValue } from "./lib/storage-codec";
 import type { StorageCodec } from "./lib/storage-codec";
 import { relativeTimeLabel } from "./relative-time";
 
-/**
- * When each live thread started its current stretch of work, by thread id.
- *
- * The host reports THAT a thread is working, not since when, so the sidebar
- * keeps its own clock: the first render that sees a thread working stamps it,
- * and the first render that sees it idle clears it. A thread that stops to
- * ask a question and then resumes starts over, which is the duration the user
- * cares about — how long since they last had to look.
- *
- * Stamps survive a reload through local storage. A thread that was already
- * working when the sidebar mounted and has no stored stamp counts from the
- * mount, so a label can read short but never long.
- */
+/** Start of the current uninterrupted run. BB can keep an active runtime
+ * while it waits for an answer, so that wait must also stop the clock. */
 export type WorkingSince = ReadonlyMap<string, number>;
 
 const WORKING_SINCE_STORAGE_KEY = STORAGE_KEYS.workingSince.key;
+
+export function clockPaused(thread: PluginSidebarThread) {
+  return (
+    thread.hasPendingInteraction ||
+    thread.indicator === "waiting-for-input" ||
+    thread.indicator === "unread-error" ||
+    thread.status === "error" ||
+    thread.queuedWork === "failed"
+  );
+}
 
 export const EMPTY_WORKING_SINCE: WorkingSince = new Map();
 
@@ -33,18 +32,20 @@ export function reconcileWorkingSince(
   previous: WorkingSince,
   threads: readonly PluginSidebarThread[],
   now: number,
+  paused: ReadonlySet<string> = new Set(),
 ): WorkingSince {
   const next = new Map<string, number>();
   let changed = false;
   for (const thread of threads) {
-    if (!isThreadWorking(thread)) continue;
+    if (!isThreadWorking(thread) || clockPaused(thread)) continue;
     const existing = previous.get(thread.id);
-    if (existing === undefined) {
-      changed = true;
-      next.set(thread.id, now);
-    } else {
-      next.set(thread.id, existing);
-    }
+    // A newer active transition supersedes a cached run even if a closed
+    // sidebar missed the idle state. Streaming and edits only change updatedAt.
+    const transition = thread.status === "active" ? thread.experimental_statusChangedAt : 0;
+    const hostStart = transition > 0 && transition <= now ? transition : 0;
+    const start = paused.has(thread.id) ? now : Math.max(hostStart, existing ?? 0) || now;
+    if (existing !== start) changed = true;
+    next.set(thread.id, start);
   }
   if (next.size !== previous.size) changed = true;
   return changed ? next : previous;
@@ -70,7 +71,7 @@ const workingSinceCodec: StorageCodec<WorkingSince> = {
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const map = new Map<string, number>();
     for (const [id, startedAt] of Object.entries(parsed)) {
-      if (typeof startedAt === "number" && Number.isFinite(startedAt)) map.set(id, startedAt);
+      if (typeof startedAt === "number" && startedAt > 0 && startedAt <= Date.now()) map.set(id, startedAt);
     }
     return map;
   },

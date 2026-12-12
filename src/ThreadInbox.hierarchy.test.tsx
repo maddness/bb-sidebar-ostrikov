@@ -54,7 +54,9 @@ describe("four-level sidebar hierarchy", () => {
     ]).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: `Hide 2 great-grandchild threads for Grandchild${phrase}` }));
     expect(screen.queryByText("Idle sibling")).toBeNull();
-    fireEvent.pointerDown(deep, { button: 0 });
+    expect(screen.queryByText("Deep")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: `Show 2 great-grandchild threads for Grandchild${phrase}` }));
+    fireEvent.pointerDown(screen.getByRole("link", { name: /^Open great-grandchild thread: Deep/ }), { button: 0 });
     expect(rendered.splitSourceCalls).toEqual([{ threadId: "deep" }]);
     expect(rendered.navigateCalls).toEqual([]);
     expect(rendered.linkCalls).toEqual([]);
@@ -62,7 +64,7 @@ describe("four-level sidebar hierarchy", () => {
     expect(rendered.threadActionCalls).toEqual([]);
     expect(rendered.rpcCalls.filter((call) => /Parent|reorder|Pinned/.test(call.method))).toEqual([]);
     {
-      fireEvent.click(screen.getByRole("button", { name: "Active" }));
+      fireEvent.click(screen.getByRole("button", { name: "Project (1)" }));
       expect(screen.getByRole("link", { name: "Root" })).toBeDefined();
       expect(screen.getByRole("link", { name: /^Open great-grandchild thread: Deep/ })).toBeDefined();
     }
@@ -142,6 +144,6 @@ it("honors disabled attention retention for fourth-level descendants", async () 
   fireEvent.click(screen.getByRole("button", { name: "Show 1 grandchild thread for Child, 1 need you" }));
   fireEvent.click(screen.getByRole("button", { name: "Show 1 great-grandchild thread for Grandchild, 1 need you" }));
   expect(screen.getByRole("link", { name: "Open great-grandchild thread: Deep, Needs you" })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Active" }));
+  fireEvent.click(screen.getByRole("button", { name: "Project (1)" }));
   expect(screen.queryByRole("link", { name: "Root" })).toBeNull();
 });

@@ -1,6 +1,13 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
-import { layoutActiveThreadsByProject, projectOrderUnits, visibleShelfThreads } from "./inbox-layout";
-import type { GroupAlert, ProjectUnit, ProjectViewUnit } from "./inbox-layout";
+import {
+  type ActiveSortMode,
+  sortActiveThreads,
+  sortsActiveByTime,
+  layoutActiveThreadsByProject,
+  projectOrderUnits,
+  visibleShelfThreads,
+} from "./inbox-layout";
+import type { GroupAlert, ProjectGroup, ProjectUnit, ProjectViewGroup } from "./inbox-layout";
 import { childStatusKind } from "./child-status";
 import type { ChildStatusKind } from "./child-status";
 import type { OrderUnit } from "./pinned-order";
@@ -51,10 +58,12 @@ export function layoutActiveGroups(
   threads: readonly PluginSidebarThread[],
   groupEnvironments: boolean,
   projectOrder: readonly string[] = [],
-  groupSingleThreads = false,
-): ProjectUnit[] {
-  return layoutActiveThreadsByProject(threads, projectOrder, groupSingleThreads).map((unit) => {
-    if (unit.kind === "thread" || !groupEnvironments) return unit;
+  mode: ActiveSortMode = "manual",
+): ProjectGroup[] {
+  return layoutActiveThreadsByProject(threads, projectOrder).map((unit) => {
+    // Change the order inside each project, never the positions of its siblings.
+    if (sortsActiveByTime(mode)) return { ...unit, threads: sortActiveThreads(unit.threads, mode) };
+    if (!groupEnvironments) return unit;
     const children = environmentUnits(unit.threads);
     return {
       ...unit,
@@ -64,7 +73,7 @@ export function layoutActiveGroups(
   });
 }
 
-function groupChildren(unit: Extract<ProjectUnit, { kind: "group" }>): ProjectUnit[] {
+function groupChildren(unit: ProjectGroup): ProjectUnit[] {
   return unit.children ?? unit.threads.map((thread) => ({ kind: "thread", key: thread.id, thread }));
 }
 
@@ -115,14 +124,13 @@ function hiddenAlerts(threads: readonly PluginSidebarThread[], shown: readonly P
 }
 
 export function projectGroupView(
-  units: readonly ProjectUnit[],
+  units: readonly ProjectGroup[],
   collapsedProjects: ReadonlySet<string>,
   collapsedEnvironments: ReadonlySet<string>,
   activeThreadId: string | null,
   attentionIds: ReadonlySet<string>,
-): ProjectViewUnit[] {
-  return units.map((unit) => {
-    if (unit.kind === "thread") return unit;
+): ProjectViewGroup[] {
+  function visibleGroup(unit: ProjectGroup): ProjectViewGroup {
     const expanded = !(unit.environment ? collapsedEnvironments.has(unit.key) : collapsedProjects.has(unit.projectId));
     const threads = visibleShelfThreads(unit.threads, expanded, activeThreadId, undefined, attentionIds);
     return {
@@ -133,8 +141,9 @@ export function projectGroupView(
       threads,
       children:
         expanded && unit.children
-          ? projectGroupView(unit.children, collapsedProjects, collapsedEnvironments, activeThreadId, attentionIds)
+          ? unit.children.map((child) => (child.kind === "thread" ? child : visibleGroup(child)))
           : undefined,
     };
-  });
+  }
+  return units.map(visibleGroup);
 }

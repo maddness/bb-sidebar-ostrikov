@@ -1,4 +1,5 @@
 import type { StorageCodec } from "./storage-codec";
+import { decodeInboxOrder } from "./inbox-order-codec";
 import {
   childThreadSettingsOf,
   DEFAULT_SIDEBAR_SETTINGS,
@@ -44,6 +45,8 @@ export function decodeSettingsCache(input: unknown): SidebarSettingsValues | nul
     keepWokeThreadsFull: value.keepWokeThreadsFull === true,
     compactWorkingThreads: threadDisplayOf(value) !== "full",
     workingShelf: value.workingShelf === true,
+    aiProgress: value.aiProgress === true,
+    automationExcludedThreadIds: decodeInboxOrder(value.automationExcludedThreadIds) ?? [],
     dockShelves: value.dockShelves === true,
     projectColorsEnabled: value.projectColorsEnabled === true,
     projectColorDisplay: projectColorDisplayOf(value.projectColorDisplay),

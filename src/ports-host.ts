@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { readFile, readlink, realpath } from "node:fs/promises";
-import { platform } from "node:os";
+import { homedir, platform } from "node:os";
 import { promisify } from "node:util";
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { closeOwnedPortProcesses } from "./close-owned-ports";
@@ -10,6 +10,7 @@ import type { OpenPort, ThreadPullRequest } from "./contract";
 import { isBbInternalListener, parseProcessCommands } from "./port-processes";
 import { macProcessEnvironment, threadIdFromEnvironment } from "./port-ownership";
 import { parseGhPullRequest } from "./pull-requests";
+import { arcanumReviewBadge, type ReviewBadge } from "./arcanum-reviews";
 
 const exec = promisify(execFile);
 
@@ -190,9 +191,73 @@ async function viewPullRequests(urls: string[], signal: AbortSignal) {
   return { pullRequests };
 }
 
+const arcanumPath = [`${homedir()}/.local/bin`, GH_PATH].join(":");
+const arcanumCache = new Map<string, { badge: ReviewBadge | null; until: number }>();
+let arcanumRetryAt = 0;
+let arcanumQueue = Promise.resolve();
+
+async function viewArcanumReviews(branches: string[], signal: AbortSignal) {
+  const reviews: Record<string, ReviewBadge | null> = {};
+  for (const branch of branches) {
+    signal.throwIfAborted();
+    const cached = arcanumCache.get(branch);
+    const now = Date.now();
+    let badge = cached?.badge ?? null;
+    if ((cached?.until ?? 0) <= now && arcanumRetryAt <= now) {
+      let ttl = 60_000;
+      try {
+        const { stdout } = await exec(
+          "ya",
+          [
+            "tool",
+            "arcanum",
+            "pr",
+            "get",
+            "--from-branch",
+            branch,
+            "--latest",
+            "--fields",
+            "status,approvers(uid)",
+            "--json",
+          ],
+          { env: { ...process.env, PATH: arcanumPath }, signal, timeout: 12_000 },
+        );
+        badge = arcanumReviewBadge(JSON.parse(stdout));
+        if (badge === "MRGD") ttl = 5 * 60_000;
+      } catch (error) {
+        signal.throwIfAborted();
+        const result = error as { code?: unknown; stdout?: string };
+        if (result.code === 75 || result.code === 64 || result.code === "ENOENT") {
+          arcanumRetryAt = Date.now() + 120_000 + Math.random() * 30_000;
+        }
+        if (result.stdout && /"code"\s*:\s*"NOT_FOUND"/.test(result.stdout)) badge = null;
+      }
+      arcanumCache.set(branch, { badge, until: Date.now() + ttl });
+    }
+    reviews[branch] = badge;
+  }
+  return reviews;
+}
+
 export default experimental_defineHostEntry({
   contract: portScanContract,
   handlers: {
+    async progressCompletion({ prompt }, context) {
+      // Local builds can bundle the pinned Codex provider. Git installs
+      // omit devDependencies and must still build with local captions.
+      const module = await import(
+        "../node_modules/bb-app/server/dist/builtin-plugins/provider-codex/dist/host.js"
+      ).catch(() => null);
+      if (!module) return null;
+      const provider = module.default;
+      for (const model of ["gpt-6-luna", "gpt-5.6-luna"]) {
+        context.signal.throwIfAborted();
+        const result = await provider.handlers["codex.ai.complete"]({ prompt, model, timeoutMs: 5000 }, context);
+        if (result.ok) return result.text;
+        if (!["rate_limited", "service_unavailable", "invalid_response"].includes(result.code)) break;
+      }
+      return null;
+    },
     async timeZone() {
       return { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null };
     },
@@ -208,6 +273,15 @@ export default experimental_defineHostEntry({
     },
     async scan({ roots }, { signal }) {
       return scanPorts(roots, signal);
+    },
+    async arcanumReviews({ branches }, { signal }) {
+      // Share the CLI budget across requests from multiple browser sessions.
+      const result = arcanumQueue.then(() => viewArcanumReviews(branches, signal));
+      arcanumQueue = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return result;
     },
     async pullRequests({ urls }, { signal }) {
       return viewPullRequests(urls, signal);

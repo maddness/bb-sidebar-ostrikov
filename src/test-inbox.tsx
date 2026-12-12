@@ -75,7 +75,17 @@ export async function loadInboxApp() {
   if (app) return;
   app = await loadPluginApp(() => import("../app"));
   ({ RowContextMenu } = await import("./RowContextMenu"));
-  inbox = app.threadLists[0]!;
+  const { component: ThreadList, ...registration } = app.threadLists[0]!;
+  const Navigation = app.appOverlays[0]!.component;
+  inbox = {
+    ...registration,
+    component: (props) => (
+      <>
+        <Navigation />
+        <ThreadList {...props} />
+      </>
+    ),
+  };
   sidebarSettings = app.settingsSections[0]!;
 }
 export function PolicyMenu({
@@ -116,6 +126,8 @@ export const defaultSidebarSettings = {
   keepWokeThreadsFull: false,
   compactWorkingThreads: false,
   workingShelf: false,
+  aiProgress: false,
+  automationExcludedThreadIds: [],
   dockShelves: false,
   projectColorsEnabled: false,
   projectColorDisplay: "all",
@@ -197,6 +209,7 @@ export const listProps = {
   activeThreadId: null,
   activeProjectId: null,
   isCompactViewport: false,
+  experimental_scrollElement: document.createElement("div"),
   onNavigate: () => {},
   searchQuery: "",
   Original: () => null,

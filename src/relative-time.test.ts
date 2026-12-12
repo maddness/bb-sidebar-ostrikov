@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relativeTimeLabel } from "./relative-time";
+import { relativeTimeLabel, threadTimeLabel } from "./relative-time";
 
 const NOW = 1_000_000_000;
 const MINUTE = 60_000;
@@ -28,4 +28,19 @@ describe("relativeTimeLabel", () => {
   it("treats a future timestamp as 'now'", () => {
     expect(relativeTimeLabel(NOW + 5 * MINUTE, NOW)).toBe("now");
   });
+});
+
+it("uses the same minute, hour and day scale for work and replies", () => {
+  for (const [delta, text] of [
+    [-1, "<1m"],
+    [0, "<1m"],
+    [MINUTE, "1m"],
+    [HOUR - 1, "59m"],
+    [HOUR, "1h"],
+    [DAY - 1, "23h"],
+    [DAY, "1d"],
+    [30 * DAY, "30d"],
+  ] as const) {
+    expect(threadTimeLabel(NOW - delta, NOW)).toBe(text);
+  }
 });

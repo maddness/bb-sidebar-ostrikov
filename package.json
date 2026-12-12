@@ -1,31 +1,35 @@
 {
-  "name": "bb-plugin-bb-sidebar",
-  "version": "0.3.11",
+  "name": "bb-plugin-bb-sidebar-ostrikov",
+  "version": "0.2.0",
   "type": "module",
-  "description": "A bb thread sidebar with manual and automatic sorting, snooze, and settle actions.",
+  "description": "Organize BB threads by project, track progress and review status, and swipe to settle.",
   "license": "MIT",
-  "author": "Yusuf Akbulut",
+  "author": "maddness",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yusuf8834/bb-sidebar.git"
+    "url": "git+https://github.com/maddness/bb-sidebar-ostrikov.git"
   },
-  "homepage": "https://github.com/yusuf8834/bb-sidebar#readme",
+  "homepage": "https://github.com/maddness/bb-sidebar-ostrikov#readme",
   "bugs": {
-    "url": "https://github.com/yusuf8834/bb-sidebar/issues"
+    "url": "https://github.com/maddness/bb-sidebar-ostrikov/issues"
   },
   "engines": {
-    "bb": ">=0.49.0",
-    "bbPluginSdk": ">=0.6.132"
+    "bb": ">=0.51.0",
+    "bbPluginSdk": ">=0.6.216"
   },
   "bb": {
-    "name": "BB Sidebar",
-    "description": "Organizes bb threads with manual and automatic sorting, snooze, and settle actions.",
+    "name": "Биби Сайдбар Остриков",
+    "description": "Группируйте треды по проектам, следите за работой агентов и статусом ревью, убирайте завершённые задачи свайпом.",
     "branding": {
       "icon": "PanelLeft"
     },
     "app": "./app.tsx",
     "server": "./src/server.ts",
     "host": "./src/ports-host.ts"
+  },
+  "bbMarketplace": {
+    "category": "thread-management",
+    "screenshots": ["./docs/screenshots/ostrikov.png"]
   },
   "keywords": ["bb-plugin", "sidebar", "threads", "inbox", "productivity"],
   "files": [
@@ -37,6 +41,7 @@
     "app.tsx",
     "tsconfig.json",
     "README.md",
+    "docs/screenshots/ostrikov.png",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -67,7 +72,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
-    "@get-bb/plugin-sdk": "0.6.132",
+    "@get-bb/plugin-sdk": "0.6.216",
     "@playwright/test": "1.64.0",
     "@radix-ui/react-context-menu": "^2.4.1",
     "@radix-ui/react-dialog": "^1.3.1",
@@ -78,7 +83,7 @@
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
-    "bb-app": "0.49.0",
+    "bb-app": "0.51.0",
     "better-sqlite3": "12.10.0",
     "clsx": "^2.1.1",
     "hono": "^4.13.3",
@@ -97,5 +102,6 @@
     "better-sqlite3@12.10.0": true,
     "lefthook@2.2.1": true,
     "@parcel/watcher@2.5.6": true
-  }
+  },
+  "private": true
 }

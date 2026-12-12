@@ -12,6 +12,7 @@ import {
   type EnvironmentPullRequest,
   type EnvironmentPullRequestRow,
 } from "./github-pr-status";
+import type { ReviewBadge } from "./arcanum-reviews";
 
 export {
   experimental_useSidebarThreads as useSidebarThreads,
@@ -52,8 +53,7 @@ export function registerThreadHeaderAction(
 }
 
 export function useThreadActions(thread: PluginSidebarThread, options?: PluginThreadActionsOptions) {
-  const environment = thread.environment?.id ? { id: thread.environment.id, path: thread.environment.path } : null;
-  return experimental_useThreadActions({ ...thread, environment }, options);
+  return experimental_useThreadActions({ id: thread.id }, options);
 }
 
 /** How many other threads bb deletes with this one, archived ones and lifecycle dependents included. */
@@ -75,15 +75,28 @@ function schema<T>(validate: (value: unknown) => value is T): StandardSchemaV1<T
   };
 }
 
+const keyedInput = schema(
+  (value): value is { keys: string[] } =>
+    typeof value === "object" &&
+    value !== null &&
+    Array.isArray((value as { keys?: unknown }).keys) &&
+    (value as { keys: unknown[] }).keys.every((key) => typeof key === "string"),
+);
+
+const arcanumReviewContract = {
+  getArcanumReviews: {
+    input: keyedInput,
+    output: schema((value): value is Record<string, ReviewBadge | null> => typeof value === "object" && value !== null),
+  },
+} satisfies PluginRpcContract;
+
+export function useArcanumReviews(keys: string[]) {
+  return experimental_useRpcKeyedQuery({ contract: arcanumReviewContract, method: "getArcanumReviews", keys });
+}
+
 const githubPrStatusContract = {
   pullRequests: {
-    input: schema(
-      (value): value is { keys: string[] } =>
-        typeof value === "object" &&
-        value !== null &&
-        Array.isArray((value as { keys?: unknown }).keys) &&
-        (value as { keys: unknown[] }).keys.every((key) => typeof key === "string"),
-    ),
+    input: keyedInput,
     output: schema(
       (value): value is Record<string, EnvironmentPullRequestRow> => typeof value === "object" && value !== null,
     ),

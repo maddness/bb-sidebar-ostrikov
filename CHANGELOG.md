@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## Ostrikov 0.2.0
+
+- Group active threads by project and show recurring schedules under Automations.
+- Show a progress caption, a running or reply clock, and review status on thread cards. AI summaries require opt-in.
+- Swipe right to settle a thread. Keep the drawer open after parking or settling the current thread.
+- Preserve the original progress response for older tabs and skip background review requests for settled rows.
+- Support Git installs without development dependencies.
+
+## Upstream BB Sidebar history
+
 ## [0.3.11] - 2026-11-13
 
 ### Added

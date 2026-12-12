@@ -1,3 +1,4 @@
+import type { ChildExpansion } from "./lib/inbox-preference-codecs";
 import type { useSidebarThreads } from "./bb-sdk";
 import type { ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -10,7 +11,7 @@ import {
   Shelf,
   SETTLED_PAGE_SIZE,
 } from "./ThreadInboxShelves";
-import type { ActiveSortMode, ProjectViewUnit } from "./inbox-layout";
+import type { ActiveSortMode, ProjectViewGroup } from "./inbox-layout";
 import { cn } from "./lib/utils";
 import { ActiveSortPicker } from "./ActiveSortPicker";
 import { ProjectScopeControls } from "./ProjectScopeControls";
@@ -20,7 +21,7 @@ import { SCROLL_FADE_CLASS } from "./useScrollFade";
 import type { useInboxProjectGroups } from "./useInboxProjectGroups";
 
 export interface ShelfExpansionState {
-  active: boolean;
+  automations: boolean;
   pinned: boolean;
   working: boolean;
   inactive: boolean;
@@ -35,12 +36,12 @@ interface ShelfThreads {
 }
 
 interface ThreadInboxViewProps {
-  shelves: Record<"pinned" | "inbox" | "working" | "inactive" | "snoozed" | "parked" | "settled", ShelfThreads>;
+  shelves: Record<"pinned" | "automations" | "working" | "inactive" | "snoozed" | "parked" | "settled", ShelfThreads>;
   scope: readonly string[];
   reorderAnnouncement: string;
   attachScrollFadeRef: (node: HTMLDivElement | null) => void;
   status: ReturnType<typeof useSidebarThreads>["status"];
-  expandedChildParentIds: ReadonlySet<string>;
+  childExpansionByParent: ReadonlyMap<string, ChildExpansion>;
   dockShelvesEnabled: boolean;
   attachShelvesMotionRef: (node: HTMLDivElement | null) => void;
   attachDockMotionRef: (node: HTMLDivElement | null) => void;
@@ -55,17 +56,12 @@ interface ThreadInboxViewProps {
     showEnvironment?: boolean,
   ) => ReactNode;
   activeSortMode: ActiveSortMode;
-  inboxProjectView: readonly ProjectViewUnit[];
+  inboxProjectView: readonly ProjectViewGroup[];
   environmentGrouping: Pick<
     ReturnType<typeof useInboxProjectGroups>,
-    | "groupEnvironments"
-    | "setGroupEnvironments"
-    | "groupSingleThreadProjects"
-    | "setGroupSingleThreadProjects"
-    | "toggleEnvironmentCollapse"
+    "groupEnvironments" | "setGroupEnvironments" | "toggleEnvironmentCollapse"
   >;
   reorderControls: (key: string, shelf: "pinned" | "inbox", title: string) => ThreadReorderControls;
-  sortedVisibleInbox: readonly PluginSidebarThread[];
   settledLimit: number;
 }
 
@@ -75,7 +71,7 @@ export function ThreadInboxView({
   reorderAnnouncement,
   attachScrollFadeRef,
   status,
-  expandedChildParentIds,
+  childExpansionByParent,
   dockShelvesEnabled,
   attachShelvesMotionRef,
   attachDockMotionRef,
@@ -85,11 +81,14 @@ export function ThreadInboxView({
   inboxProjectView,
   environmentGrouping,
   reorderControls,
-  sortedVisibleInbox,
   settledLimit,
 }: ThreadInboxViewProps) {
   const { setExpandedShelves, setActiveSortMode, setSettledLimit } = useInboxActions();
-  const { pinned, inbox, working, inactive, snoozed, parked, settled } = shelves;
+  const { pinned, automations, working, inactive, snoozed, parked, settled } = shelves;
+  const toggle = (key: keyof ShelfExpansionState) => () =>
+    setExpandedShelves((current) => ({ ...current, [key]: !current[key] }));
+  const noActive =
+    !pinned.threads.length && !inboxProjectView.length && !automations.threads.length && !inactive.threads.length;
   return (
     <div data-bb-sidebar-root="" className="flex min-h-0 flex-1 flex-col">
       {/* Project scope is plugin-owned; New thread lives in bb's chrome. */}
@@ -123,71 +122,36 @@ export function ThreadInboxView({
                     icon="Pin"
                     count={pinned.threads.length}
                     expanded={expandedShelves.pinned}
-                    onToggle={() =>
-                      setExpandedShelves((current) => ({
-                        ...current,
-                        pinned: !current.pinned,
-                      }))
-                    }
+                    onToggle={toggle("pinned")}
                   >
                     <Shelf label={null}>
                       {pinned.visibleThreads.map((thread) => renderActiveThread(thread, "pinned"))}
                     </Shelf>
                   </CollapsibleShelf>
                 ) : null}
-                {inbox.threads.length > 0 ? (
-                  <CollapsibleShelf
-                    label="Active"
-                    icon="Pulse"
-                    count={inbox.threads.length}
-                    expanded={expandedShelves.active}
-                    onToggle={() =>
-                      setExpandedShelves((current) => ({
-                        ...current,
-                        active: !current.active,
-                      }))
-                    }
-                    action={
-                      <ActiveSortPicker
-                        mode={activeSortMode}
-                        onModeChange={setActiveSortMode}
-                        groupEnvironments={environmentGrouping.groupEnvironments}
-                        onGroupEnvironmentsChange={environmentGrouping.setGroupEnvironments}
-                        groupSingleThreadProjects={environmentGrouping.groupSingleThreadProjects}
-                        onGroupSingleThreadProjectsChange={environmentGrouping.setGroupSingleThreadProjects}
-                      />
-                    }
-                  >
-                    {activeSortMode === "project" ? (
-                      <ProjectGroups
-                        units={inboxProjectView}
-                        onToggleEnvironment={environmentGrouping.toggleEnvironmentCollapse}
-                        reorderControls={(unit, name) =>
-                          reorderControls(unit.key, "inbox", `${name} ${unit.environment ? "environment" : "project"}`)
-                        }
-                        renderThread={(thread, grouped, environmentGrouped) =>
-                          renderActiveThread(thread, "inbox", true, !grouped, false, "active", !environmentGrouped)
-                        }
-                      />
-                    ) : inbox.visibleThreads.length > 0 ? (
-                      <Shelf label={null}>
-                        {sortedVisibleInbox.map((thread) => renderActiveThread(thread, "inbox"))}
-                      </Shelf>
-                    ) : null}
-                  </CollapsibleShelf>
+                {inboxProjectView.length > 0 ? (
+                  <section aria-label="Active">
+                    <ProjectGroups
+                      units={inboxProjectView}
+                      sortPicker={
+                        <ActiveSortPicker
+                          mode={activeSortMode}
+                          onModeChange={setActiveSortMode}
+                          groupEnvironments={environmentGrouping.groupEnvironments}
+                          onGroupEnvironmentsChange={environmentGrouping.setGroupEnvironments}
+                        />
+                      }
+                      onToggleEnvironment={environmentGrouping.toggleEnvironmentCollapse}
+                      reorderControls={(unit, name) =>
+                        reorderControls(unit.key, "inbox", `${name} ${unit.environment ? "environment" : "project"}`)
+                      }
+                      renderThread={(thread, environmentGrouped) =>
+                        renderActiveThread(thread, "inbox", true, false, false, "active", !environmentGrouped)
+                      }
+                    />
+                  </section>
                 ) : null}
-                {pinned.threads.length === 0 &&
-                inbox.threads.length === 0 &&
-                working.threads.length === 0 &&
-                inactive.threads.length === 0 ? (
-                  <ActiveEmptyState />
-                ) : null}
-                {pinned.threads.length === 0 &&
-                inbox.threads.length === 0 &&
-                working.threads.length > 0 &&
-                inactive.threads.length === 0 ? (
-                  <WorkingEmptyState />
-                ) : null}
+                {noActive ? working.threads.length ? <WorkingEmptyState /> : <ActiveEmptyState /> : null}
               </>
             }
             lower={
@@ -198,12 +162,7 @@ export function ThreadInboxView({
                     icon="Working"
                     count={working.threads.length}
                     expanded={expandedShelves.working}
-                    onToggle={() =>
-                      setExpandedShelves((current) => ({
-                        ...current,
-                        working: !current.working,
-                      }))
-                    }
+                    onToggle={toggle("working")}
                   >
                     <Shelf label={null}>
                       {/* One line, like every shelf after Active. */}
@@ -213,18 +172,26 @@ export function ThreadInboxView({
                     </Shelf>
                   </CollapsibleShelf>
                 ) : null}
+                {automations.threads.length > 0 ? (
+                  <CollapsibleShelf
+                    label="Automations"
+                    icon="Calendar"
+                    count={automations.threads.length}
+                    expanded={expandedShelves.automations}
+                    onToggle={toggle("automations")}
+                  >
+                    <Shelf label={null}>
+                      {automations.visibleThreads.map((thread) => renderActiveThread(thread, "inbox", false))}
+                    </Shelf>
+                  </CollapsibleShelf>
+                ) : null}
                 {inactive.threads.length > 0 ? (
                   <CollapsibleShelf
                     label="Inactive"
                     icon="PauseCircle"
                     count={inactive.threads.length}
                     expanded={expandedShelves.inactive}
-                    onToggle={() =>
-                      setExpandedShelves((current) => ({
-                        ...current,
-                        inactive: !current.inactive,
-                      }))
-                    }
+                    onToggle={toggle("inactive")}
                   >
                     <Shelf label={null}>
                       {inactive.visibleThreads.map((thread) =>
@@ -238,14 +205,9 @@ export function ThreadInboxView({
                   icon="Clock"
                   threads={snoozed.threads}
                   expanded={expandedShelves.snoozed}
-                  onToggle={() =>
-                    setExpandedShelves((current) => ({
-                      ...current,
-                      snoozed: !current.snoozed,
-                    }))
-                  }
+                  onToggle={toggle("snoozed")}
                   shelf="snoozed"
-                  expandedChildParentIds={expandedChildParentIds}
+                  childExpansionByParent={childExpansionByParent}
                   visibleThreads={snoozed.visibleThreads}
                 />
                 <CompactShelf
@@ -253,14 +215,9 @@ export function ThreadInboxView({
                   icon="Car"
                   threads={parked.threads}
                   expanded={expandedShelves.parked}
-                  onToggle={() =>
-                    setExpandedShelves((current) => ({
-                      ...current,
-                      parked: !current.parked,
-                    }))
-                  }
+                  onToggle={toggle("parked")}
                   shelf="parked"
-                  expandedChildParentIds={expandedChildParentIds}
+                  childExpansionByParent={childExpansionByParent}
                   visibleThreads={parked.visibleThreads}
                 />
                 <CompactShelf
@@ -268,14 +225,9 @@ export function ThreadInboxView({
                   icon="Meditation"
                   threads={settled.threads}
                   expanded={expandedShelves.settled}
-                  onToggle={() =>
-                    setExpandedShelves((current) => ({
-                      ...current,
-                      settled: !current.settled,
-                    }))
-                  }
+                  onToggle={toggle("settled")}
                   shelf="settled"
-                  expandedChildParentIds={expandedChildParentIds}
+                  childExpansionByParent={childExpansionByParent}
                   visibleThreads={settled.visibleThreads}
                   settledLimit={settledLimit}
                   onLoadMore={() => setSettledLimit((limit) => limit + SETTLED_PAGE_SIZE)}

@@ -1,3 +1,4 @@
+import { LimitButtonContext } from "./RateLimitRecovery";
 import { useThreadActions, useSidebarThreads } from "./bb-sdk";
 import { useRef, useState, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
@@ -38,14 +39,30 @@ type RowContextMenuProps = {
 /** Keep the plugin's menus, but build their actions and dialogs only on first open. */
 export function RowContextMenu({ children, ...props }: RowContextMenuProps) {
   const [activated, setActivated] = useState(false);
+  const limitButton = useRef<HTMLButtonElement>(null);
+  const [limitAction, setLimitAction] = useState<string>();
   return (
     <ContextMenu.Root
       onOpenChange={(open) => {
-        if (open) setActivated(true);
+        if (open) {
+          setActivated(true);
+          setLimitAction(limitButton.current?.dataset.limitAction);
+        }
       }}
     >
-      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
-      {activated ? <RowMenuContents {...props} /> : null}
+      <LimitButtonContext.Provider value={limitButton}>
+        <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      </LimitButtonContext.Provider>
+      {activated ? (
+        <RowMenuContents
+          {...props}
+          limitAction={limitAction}
+          onLimitAction={() => {
+            // An update while the menu was open must not turn Continue into Cancel.
+            if (limitButton.current?.dataset.limitAction === limitAction) limitButton.current?.click();
+          }}
+        />
+      ) : null}
     </ContextMenu.Root>
   );
 }
@@ -62,7 +79,9 @@ function RowMenuContents({
   onUnsettle,
   onWake,
   onRename,
-}: Omit<RowContextMenuProps, "children">) {
+  limitAction,
+  onLimitAction,
+}: Omit<RowContextMenuProps, "children"> & { limitAction?: string; onLimitAction: () => void }) {
   const actions = useThreadActions(thread, {
     keys: ["bb--core/split", "bb--core/pin", "bb--core/read", "bb--core/rename", "bb--core/archive"],
     requestRename: () => onRename?.(),
@@ -81,6 +100,7 @@ function RowMenuContents({
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const regenerating = useTitleGenerating(thread.id);
   const renameAfterClose = useRef(false);
+  const limitAfterClose = useRef(false);
   // Outlives the portaled submenu, which unmounts when a choice closes the menu.
   const pendingNotificationSave = useRef<Promise<void> | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -148,6 +168,12 @@ function RowMenuContents({
                 onCloseAutoFocus?.(event);
                 // A dialog takes focus next; do not pull it back to the row.
                 if (confirmingDelete || pickingSnooze) event.preventDefault();
+                if (limitAfterClose.current) {
+                  limitAfterClose.current = false;
+                  event.preventDefault();
+                  onLimitAction();
+                  return;
+                }
                 if (!renameAfterClose.current) return;
                 renameAfterClose.current = false;
                 // Hand focus to the editor after the menu releases its focus scope.
@@ -186,6 +212,16 @@ function RowMenuContents({
               {thread.isPinned || thread.parentThreadId == null ? (
                 <Item icon={thread.isPinned ? "PinOff" : "Pin"} onSelect={() => void togglePin()}>
                   {thread.isPinned ? "Unpin" : "Pin"}
+                </Item>
+              ) : null}
+              {limitAction ? (
+                <Item
+                  icon="Clock"
+                  onSelect={() => {
+                    limitAfterClose.current = true;
+                  }}
+                >
+                  {limitAction}
                 </Item>
               ) : null}
               {canSnooze && onSnooze && snoozePresets.length > 0 ? (

@@ -1,3 +1,4 @@
+import { createProgressReader } from "./server-progress";
 import type { ServerContext, ServerHandlers } from "./server-context";
 import type { createServerLifecycle } from "./server-lifecycle";
 import type { createThreadPortActions } from "./thread-ports";
@@ -9,6 +10,8 @@ import type { createServerSettings } from "./server-settings";
 import type { createServerPolicy } from "./server-policy";
 import type { createServerSettleCleanup } from "./server-settle-cleanup";
 import type { createPortDiscovery } from "./port-discovery";
+import { createArcanumReviews } from "./server-arcanum-reviews";
+import { listAutomationTargets } from "./server-automation-targets";
 import type { createThreadPullRequests } from "./thread-pull-requests";
 import type { createTitleRegenerator } from "./regenerate-title";
 import { SIDEBAR_SETTINGS_CHANNEL, INBOX_ORDER_CHANNEL } from "./contract";
@@ -57,10 +60,17 @@ export function createServerHandlers(
     return catalog;
   };
 
+  const getThreadProgressWithTime = createProgressReader(ctx.bb, lifecycle, () => readSidebarSettings().aiProgress);
   const handlers = {
     getOpenPorts,
     getThreadPorts: threadPortActions.getThreadPorts,
     getThreadPullRequests: threadPullRequests.getThreadPullRequests,
+    getThreadProgressWithTime,
+    async getThreadProgress(input) {
+      const results = await getThreadProgressWithTime(input);
+      return Object.fromEntries(Object.entries(results).map(([id, result]) => [id, result.line]));
+    },
+    getArcanumReviews: createArcanumReviews(ctx.bb),
     async closeThreadPorts(input) {
       if (readOne(input.threadId)?.settledOverride !== "settled") {
         throw new Error("Thread is no longer settled");
@@ -167,6 +177,8 @@ export function createServerHandlers(
       }
       return readSidebarSettings();
     },
+    listAutomationTargets: ({ spawnedThreadIds }) =>
+      listAutomationTargets(ctx.bb, readSidebarSettings().automationExcludedThreadIds, spawnedThreadIds),
     async listLifecycle() {
       return { rows: readAll() };
     },
@@ -277,6 +289,9 @@ export function createServerHandlers(
     | "getOpenPorts"
     | "getThreadPorts"
     | "getThreadPullRequests"
+    | "getThreadProgress"
+    | "getThreadProgressWithTime"
+    | "getArcanumReviews"
     | "closeThreadPorts"
     | "stopWorkspacePort"
     | "getThreadExecutionDetails"
@@ -286,6 +301,7 @@ export function createServerHandlers(
     | "getSidebarSettings"
     | "updateSidebarSettings"
     | "listLifecycle"
+    | "listAutomationTargets"
     | "pin"
     | "park"
     | "resume"

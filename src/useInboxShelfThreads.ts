@@ -15,12 +15,14 @@ import { isWorkingTree } from "./working-tree";
 import { threadNeedsAttention } from "./useRenamingShelfLocks";
 import { threadsWithAskingDescendants } from "./child-status";
 import { useWorkingForDisplay } from "./StatusSlot";
+import { useAutomationTargets } from "./useAutomationTargets";
 
 interface InboxShelfThreadsOptions {
   activeThreadId: string | null;
   childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   inactiveAfterHours: number | null;
   lifecycle: LifecycleApi;
+  lifecycleLoaded: boolean;
   now: number;
   renamingShelfLocks: ReadonlyMap<string, "active" | "working" | "inactive">;
   scope: readonly string[];
@@ -33,6 +35,7 @@ export function useInboxShelfThreads({
   childrenByParentId,
   inactiveAfterHours,
   lifecycle,
+  lifecycleLoaded,
   now,
   renamingShelfLocks,
   scope,
@@ -40,7 +43,7 @@ export function useInboxShelfThreads({
   workingShelfEnabled,
 }: InboxShelfThreadsOptions) {
   const isWorking = useWorkingForDisplay();
-  return useMemo(() => {
+  const { allVisible, visible, split, onParkedShelf, onSnoozeShelf, onSettledShelf } = useMemo(() => {
     const allVisible = visibleInboxThreads(threads);
     const scoped = filterByProjects(allVisible, scope);
     // Children are listed inside their parent's row instead of the flat list;
@@ -57,14 +60,22 @@ export function useInboxShelfThreads({
       else if (shelf === "settled") onSettledShelf.push(thread);
       else active.push(thread);
     }
-    const split = partitionPinned(active);
+    return { allVisible, visible, split: partitionPinned(active), onParkedShelf, onSnoozeShelf, onSettledShelf };
+  }, [lifecycle, scope, threads]);
+  const targets = useAutomationTargets(lifecycleLoaded ? split.inbox : [], now);
+  return useMemo(() => {
     // A child's question shows only inside its parent's tree, so the tree
     // answers for it in Active, as it would for the parent's own question.
     const askingParentIds = threadsWithAskingDescendants(threads);
     const activeUnpinned: typeof split.inbox = [];
+    const automations: typeof split.inbox = [];
     const working: typeof split.inbox = [];
     const inactive: typeof split.inbox = [];
     for (const thread of split.inbox) {
+      if (targets.has(thread.id)) {
+        automations.push(thread);
+        continue;
+      }
       const lockedShelf = renamingShelfLocks.get(thread.id);
       const needsAttention = threadNeedsAttention(thread) || askingParentIds.has(thread.id);
       if (lockedShelf === "active") {
@@ -100,6 +111,7 @@ export function useInboxShelfThreads({
       // BB supplies pinned rows in the user's persisted pin order.
       pinnedBase: split.pinned,
       inboxBase: sortByCreatedAtDescending(activeUnpinned),
+      automations: sortByCreatedAtDescending(automations),
       workingBase: sortByCreatedAtDescending(working),
       inactiveBase: sortByCreatedAtDescending(inactive),
       // Keep a global order behind project-scoped and parked views. Child and
@@ -122,7 +134,13 @@ export function useInboxShelfThreads({
     lifecycle,
     now,
     renamingShelfLocks,
-    scope,
+    allVisible,
+    visible,
+    split,
+    onParkedShelf,
+    onSnoozeShelf,
+    onSettledShelf,
+    targets,
     threads,
     workingShelfEnabled,
   ]);

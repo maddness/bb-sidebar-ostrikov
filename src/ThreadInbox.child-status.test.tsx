@@ -187,7 +187,7 @@ describe("ThreadInbox", () => {
         id: "idle",
         title: "Idle child",
         parentThreadId: "parent",
-        updatedAt: minute - 31 * 60_000,
+        experimental_statusChangedAt: minute - 31 * 60_000,
       }),
     ]);
 
@@ -240,7 +240,7 @@ describe("ThreadInbox", () => {
     expect(monitoringSlot.className).toContain("max-w-28");
     expect(monitoringSlot.className.split(" ")).not.toContain("w-28");
     expect(monitoringSlot.className.split(" ")).not.toContain("min-w-20");
-    const idleSlot = within(childList).getByText("31m").parentElement!;
+    const idleSlot = within(childList).getByText("Idle").parentElement!;
     expect(idleSlot.className).toContain("w-auto");
     expect(idleSlot.className.split(" ")).not.toContain("min-w-20");
 
@@ -268,7 +268,7 @@ describe("ThreadInbox", () => {
         parentThreadId: "parent",
         indicator: "something-bb-ships-later" as never,
         indicatorLabel: "Doing something new",
-        updatedAt: minute - 4 * 60_000,
+        experimental_statusChangedAt: minute - 4 * 60_000,
       }),
       thread({
         id: "grandchild",
@@ -276,7 +276,7 @@ describe("ThreadInbox", () => {
         parentThreadId: "child",
         indicator: "another-thing-bb-ships-later" as never,
         indicatorLabel: "Also new",
-        updatedAt: minute - 7 * 60_000,
+        experimental_statusChangedAt: minute - 7 * 60_000,
       }),
     ]);
 

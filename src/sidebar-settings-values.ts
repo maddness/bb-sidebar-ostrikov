@@ -46,6 +46,9 @@ export interface SidebarSettingsValues {
   compactWorkingThreads: boolean;
   /** Experimental: move threads with live work to their own shelf. */
   workingShelf: boolean;
+  aiProgress: boolean;
+  /** Threads that keep their ordinary placement even with an enabled schedule. */
+  automationExcludedThreadIds: string[];
   /** Experimental: keep the shelves below Active docked to the bottom. */
   dockShelves: boolean;
   projectColorsEnabled: boolean;
@@ -70,6 +73,8 @@ export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
   keepWokeThreadsFull: false,
   compactWorkingThreads: false,
   workingShelf: false,
+  aiProgress: false,
+  automationExcludedThreadIds: [],
   dockShelves: false,
   projectColorsEnabled: false,
   projectColorDisplay: "all",

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "./lib/utils";
 import { projectMonogramColor, projectMonogramLetter } from "./project-monogram";
 import { PROJECT_ICON_MISSING_HEADER } from "./project-icons";
@@ -83,6 +83,24 @@ export function ProjectMonogram({
         className,
       )}
     />
+  );
+}
+
+export function ProjectLabel({
+  children,
+  className,
+  style,
+  working = false,
+}: {
+  children: string;
+  className: string;
+  style?: CSSProperties;
+  working?: boolean;
+}) {
+  return (
+    <span className={className} style={style} data-project-working={working ? "" : undefined}>
+      {working ? <span className="min-w-0 truncate">{children}</span> : children}
+    </span>
   );
 }
 

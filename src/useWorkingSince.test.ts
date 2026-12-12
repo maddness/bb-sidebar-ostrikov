@@ -56,3 +56,44 @@ it("keeps saved stamps while the list loads or fails, and reconciles once it is 
   expect(hook.result.current.has("gone")).toBe(false);
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.workingSince.key)!)).toEqual({ a: STARTED });
 });
+
+it("starts from BB's current run when the sidebar missed the idle transition", () => {
+  localStorage.setItem(STORAGE_KEYS.workingSince.key, JSON.stringify({ a: STARTED }));
+  const current = STARTED + 360000;
+  const threads = ["a", "b"].map((id) => ({
+    ...working(id),
+    status: "active" as const,
+    experimental_statusChangedAt: current,
+  }));
+  const hook = renderHook(() => useWorkingSince(threads, "ready"));
+  expect(hook.result.current.get("a")).toBe(current);
+  expect(hook.result.current.get("b")).toBe(current);
+});
+
+it.each(["pending", "waiting-for-input"])("resets on a reply to %s even within the same active turn", (kind) => {
+  const active: PluginSidebarThread = { ...working("a"), status: "active", experimental_statusChangedAt: STARTED };
+  const hook = renderHook((item: PluginSidebarThread) => useWorkingSince([item], "ready"), { initialProps: active });
+  expect(hook.result.current.get("a")).toBe(STARTED);
+  hook.rerender({ ...active, updatedAt: STARTED + 180000 });
+  expect(hook.result.current.get("a")).toBe(STARTED);
+  hook.rerender({
+    ...active,
+    hasPendingInteraction: kind === "pending",
+    indicator: kind === "pending" ? "runtime" : "waiting-for-input",
+  });
+  expect(hook.result.current.has("a")).toBe(false);
+  const resumed = Date.now();
+  hook.rerender(active);
+  const fresh = hook.result.current.get("a")!;
+  expect(fresh).toBeGreaterThanOrEqual(resumed);
+  hook.rerender({ ...active, updatedAt: fresh + 120000 });
+  expect(hook.result.current.get("a")).toBe(fresh);
+  hook.unmount();
+  expect(renderHook(() => useWorkingSince([active], "ready")).result.current.get("a")).toBe(fresh);
+});
+
+it("ignores invalid and future start times in the browser cache", () => {
+  localStorage.setItem(STORAGE_KEYS.workingSince.key, JSON.stringify({ a: 1e30, b: -1, c: STARTED }));
+  const hook = renderHook(() => useWorkingSince([], "loading"));
+  expect([...hook.result.current]).toEqual([["c", STARTED]]);
+});

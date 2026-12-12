@@ -10,13 +10,13 @@ vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 await loadInboxApp();
 
 describe("ThreadInbox", () => {
-  it("shows active threads in a collapsible Active shelf", () => {
+  it("shows active threads in a collapsible project", () => {
     render([thread({ id: "a", title: "First active" }), thread({ id: "b", title: "Second active" })]);
 
     const activeShelf = screen.getByRole("region", { name: "Active" });
     expect(within(activeShelf).getByRole("button", { expanded: true })).toBeDefined();
     fireEvent.click(within(activeShelf).getByRole("button", { expanded: true }));
-    expect(within(activeShelf).getByText("Active (2)")).toBeDefined();
+    expect(within(activeShelf).getByRole("button", { name: "bb (2)", expanded: false })).toBeDefined();
     expect(within(activeShelf).queryByText("First active")).toBeNull();
     expect(within(activeShelf).queryByText("Second active")).toBeNull();
   });
@@ -211,8 +211,8 @@ describe("ThreadInbox", () => {
         .map((row) => row.textContent),
     ).toEqual([
       expect.stringContaining("Beta new"),
-      expect.stringContaining("Alpha new"),
       expect.stringContaining("Beta old"),
+      expect.stringContaining("Alpha new"),
       expect.stringContaining("Alpha old"),
     ]);
 
@@ -229,9 +229,9 @@ describe("ThreadInbox", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([
-      expect.stringContaining("Alpha old"),
       expect.stringContaining("Beta new"),
       expect.stringContaining("Beta old"),
+      expect.stringContaining("Alpha old"),
       expect.stringContaining("Alpha new"),
     ]);
     expect(rowLinks(activeShelf).every((link) => link.getAttribute("aria-keyshortcuts") === null)).toBe(true);
@@ -269,8 +269,8 @@ describe("ThreadInbox", () => {
         .map((row) => row.textContent),
     ).toEqual([
       expect.stringContaining("Beta new"),
-      expect.stringContaining("Alpha new"),
       expect.stringContaining("Beta old"),
+      expect.stringContaining("Alpha new"),
       expect.stringContaining("Alpha old"),
     ]);
 
@@ -317,121 +317,44 @@ describe("ThreadInbox", () => {
     await waitFor(() => expect(window.localStorage.getItem("bb-sidebar:active-sort:v1")).toBe("project"));
   });
 
-  it("names a project once in a header when it has two or more threads", () => {
-    window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-    window.localStorage.setItem("bb-sidebar:single-thread-project-grouping:v1", "false");
-    window.localStorage.setItem(
-      "bb-sidebar:inbox-order-cache:v1",
-      JSON.stringify(["web-1", "zed-1", "web-2", "api-1"]),
-    );
+  it("gives each nonempty project one independent header despite old flat or collapsed preferences", () => {
+    localStorage.setItem("bb-sidebar:single-thread-project-grouping:v1", "false");
+    localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
+    const projects = ["Web", "Api", "Zed", "Empty"].map((name) => ({
+      id: name,
+      name,
+      isPersonal: false,
+      href: "",
+      settingsHref: "",
+    }));
     render(
       [
-        thread({ id: "web-1", projectId: "web", title: "First" }),
-        thread({ id: "zed-1", projectId: "zed", title: "Loose Z" }),
-        thread({ id: "web-2", projectId: "web", title: "Second" }),
-        thread({ id: "api-1", projectId: "api", title: "Loose A" }),
+        thread({ id: "w1", projectId: "Web", title: "First", createdAt: 4 }),
+        thread({ id: "z", projectId: "Zed", title: "Second", createdAt: 3 }),
+        thread({ id: "w2", projectId: "Web", title: "Third", createdAt: 2 }),
+        thread({ id: "a", projectId: "Api", title: "Fourth", createdAt: 1 }),
       ],
-      [
-        { id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" },
-        { id: "api", name: "Api", isPersonal: false, href: "", settingsHref: "" },
-        { id: "zed", name: "Zed", isPersonal: false, href: "", settingsHref: "" },
-      ],
+      projects,
     );
-
-    const headers = screen.getAllByRole("button", { name: /\(\d+\)$/ });
-    expect(headers.map((header) => header.getAttribute("aria-label"))).toEqual(["Web (2)"]);
-    // One-thread projects stay ordinary cards. Everything keeps manual
-    // order, with a project drawn where its first thread is.
-    expect(
-      screen
-        .getAllByRole("listitem")
-        .filter((row) => !row.hasAttribute("data-reorder-unit"))
-        .map((row) => row.textContent),
-    ).toEqual([
-      expect.not.stringContaining("Web"),
-      expect.not.stringContaining("Web"),
-      expect.stringMatching(/^Zed.*Loose Z/),
-      expect.stringMatching(/^Api.*Loose A/),
+    expect(screen.queryByRole("button", { name: /^(Active|Actions|Empty)\b/ })).toBeNull();
+    expect(screen.getAllByRole("button", { expanded: true }).map((node) => node.getAttribute("aria-label"))).toEqual([
+      "Web (2)",
+      "Zed (1)",
+      "Api (1)",
     ]);
-  });
-
-  it("hides project headers while Active is collapsed", async () => {
-    window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-    renderSlot(
-      inbox,
-      { ...listProps, activeThreadId: "web-2" },
-      {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "web-1", projectId: "web", title: "First" }),
-            thread({ id: "web-2", projectId: "web", title: "Second" }),
-          ],
-          projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
-        },
-        rpc: { listLifecycle: () => ({ rows: [] }) },
-      },
-    );
-
-    const active = await screen.findByRole("region", { name: "Active" });
-    expect(within(active).getByRole("button", { name: "Web (2)" })).toBeDefined();
-    fireEvent.click(within(active).getByRole("button", { name: "Active", expanded: true }));
-    expect(within(active).queryByRole("button", { name: "Web (2)" })).toBeNull();
-    expect(
-      within(active)
-        .getAllByRole("listitem")
-        .map((row) => row.textContent),
-    ).toEqual([expect.stringMatching(/^Web.*Second/)]);
-  });
-
-  it("gives one-thread projects a collapsible header until the option is turned off", async () => {
-    window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-    render(
-      [
-        thread({ id: "zed-1", projectId: "zed", title: "Zed thread", createdAt: 2 }),
-        thread({ id: "api-1", projectId: "api", title: "Api thread", createdAt: 1 }),
-      ],
-      [
-        { id: "api", name: "Api", isPersonal: false, href: "", settingsHref: "" },
-        { id: "zed", name: "Zed", isPersonal: false, href: "", settingsHref: "" },
-      ],
-    );
-
-    const headers = () =>
-      screen.queryAllByRole("button", { name: /\(\d+\)$/ }).map((header) => header.getAttribute("aria-label"));
-    expect(headers()).toEqual(["Zed (1)", "Api (1)"]);
-    fireEvent.click(screen.getByRole("button", { name: "Zed (1)", expanded: true }));
-    expect(screen.queryByText("Zed thread")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Sort active threads: Project" }));
-    const option = screen.getByRole("checkbox", { name: "Group single-thread projects" });
-    expect((option as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(option);
-    expect(headers()).toEqual([]);
-    await waitFor(() =>
-      expect(window.localStorage.getItem("bb-sidebar:single-thread-project-grouping:v1")).toBe("false"),
-    );
-  });
-
-  it("looks like manual order when no project has a second thread", () => {
-    window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-    window.localStorage.setItem("bb-sidebar:single-thread-project-grouping:v1", "false");
-    render(
-      [
-        thread({ id: "zed-1", projectId: "zed", title: "Zed thread", createdAt: 2 }),
-        thread({ id: "api-1", projectId: "api", title: "Api thread", createdAt: 1 }),
-      ],
-      [
-        { id: "api", name: "Api", isPersonal: false, href: "", settingsHref: "" },
-        { id: "zed", name: "Zed", isPersonal: false, href: "", settingsHref: "" },
-      ],
-    );
-
-    expect(screen.queryAllByRole("button", { name: /\(\d+\)$/ })).toEqual([]);
-    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^Zed.*Zed thread/),
-      expect.stringMatching(/^Api.*Api thread/),
-    ]);
+    for (const [name, titles] of [
+      ["Web", ["First", "Third"]],
+      ["Zed", ["Second"]],
+      ["Api", ["Fourth"]],
+    ] as const) {
+      const group = screen.getByRole("region", { name: `${name} project` });
+      expect(within(group).getByText(name)).toBeDefined();
+      expect(group.querySelector("[data-letter]")).not.toBeNull();
+      expect(rowLinks(group).map((row) => row.getAttribute("aria-label"))).toEqual(titles);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Zed (1)" }));
+    expect(screen.queryByText("Second")).toBeNull();
+    expect(rowLinks().map((row) => row.getAttribute("aria-label"))).toEqual(["First", "Third", "Fourth"]);
   });
 
   it("collapses a project, keeping the open thread and the choice", async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { inbox, defaultSidebarSettings, thread, listProps, loadInboxApp, rowLinks } from "./test-inbox";
@@ -12,9 +12,6 @@ const savedProjectOrder = () => JSON.parse(window.localStorage.getItem("bb-sideb
 
 describe("ThreadInbox", () => {
   describe("moving projects as a whole", () => {
-    // These cover lone-thread slots, which only exist with the grouping off.
-    beforeEach(() => window.localStorage.setItem("bb-sidebar:single-thread-project-grouping:v1", "false"));
-
     it.each([true, false])(
       "retains scoped active and deep queued attention in a collapsed project: setting=%s",
       async (showAttention) => {
@@ -68,7 +65,7 @@ describe("ThreadInbox", () => {
       "persists collapsed project attention rows: $gesture/singleton=$singleton",
       async ({ gesture, singleton }) => {
         window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-        window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
+        window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web", "api"]));
         const childIds = ["a1", "a2", "a3", "b1", ...(singleton ? ["x1"] : [])];
         const storedIds = ["a", "x", "b", "c", ...childIds];
         const rendered = renderSlot(inbox, listProps, {
@@ -119,9 +116,11 @@ describe("ThreadInbox", () => {
         await waitFor(() =>
           expect(rowOrder()).toEqual(singleton ? ["Web a", "Web b", "Hidden other project"] : ["Web a", "Web b"]),
         );
-        expect(within(active).queryByRole("button", { name: "Web (3)" })).toBeNull();
+        expect(within(active).getByRole("button", { name: "Web (3)", expanded: false })).toBeDefined();
         expect(within(active).getByText("Deep failed")).toBeDefined();
-        const card = within(active).getByRole("link", { name: singleton ? "Hidden other project" : "Web a" });
+        const card = singleton
+          ? within(active).getByRole("button", { name: "Api (1)" })
+          : within(active).getByRole("link", { name: "Web a" });
         let preview: Array<string | null> | undefined;
         if (gesture === "keyboard") {
           fireEvent.keyDown(card, { key: singleton ? "ArrowUp" : "ArrowDown", altKey: true });
@@ -137,7 +136,7 @@ describe("ThreadInbox", () => {
         }
         const expectedVisible = singleton ? ["Hidden other project", "Web a", "Web b"] : ["Web b", "Web a"];
         if (singleton) {
-          // Moving a lone thread moves its project; the thread order stays.
+          // Moving a one-thread project moves the header; the thread order stays.
           await waitFor(() => expect(savedProjectOrder()).toEqual(["api", "web"]));
           expect({ preview, reorders: rendered.rpcCalls.filter((call) => call.method === "reorderInbox") }).toEqual({
             preview: gesture === "pointer" ? expectedVisible : undefined,
@@ -153,7 +152,7 @@ describe("ThreadInbox", () => {
           });
         }
         await waitFor(() => expect(rowOrder()).toEqual(expectedVisible));
-        fireEvent.click(within(active).getByRole("button", { name: /^Active/, expanded: false }));
+        fireEvent.click(within(active).getByRole("button", { name: "Web (3)", expanded: false }));
         expect(within(active).getByRole("button", { name: "Web (3)" })).toBeDefined();
         expect(within(active).getByRole("link", { name: "Web c" })).toBeDefined();
         expect(rendered.rpcCalls.filter((call) => /^(pin|setThreadParent|reorderPinned)$/.test(call.method))).toEqual(
@@ -162,54 +161,48 @@ describe("ThreadInbox", () => {
       },
     );
 
-    it.each(["shelf", "project"].flatMap((fold) => ["keyboard", "pointer"].map((gesture) => ({ fold, gesture }))))(
-      "F1 keeps hidden sibling slot: $fold/$gesture",
-      async ({ fold, gesture }) => {
-        window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-        if (fold === "shelf")
-          window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
-        else window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web"]));
-        const order = ["a", "hidden", "b", "ca", "cb"];
-        const rendered = renderSlot(inbox, listProps, {
-          sidebarThreads: {
-            status: "ready",
-            projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
-            threads: [
-              ...["a", "hidden", "b"].map((id) => thread({ id, title: id, projectId: "web", updatedAt: Date.now() })),
-              thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
-              thread({ id: "cb", title: "cb", projectId: "web", parentThreadId: "b", hasPendingInteraction: true }),
-            ],
-          },
-          rpc: {
-            getSidebarSettings: () => defaultSidebarSettings,
-            listLifecycle: () => ({ rows: [] }),
-            listInboxOrder: () => ({ inboxThreadIds: order }),
-            reorderInbox: (input) => input,
-          },
-        });
-        const active = screen.getByRole("region", { name: "Active" });
-        const visible = () => rowLinks(active).map((e) => e.getAttribute("aria-label"));
-        await waitFor(() => expect(visible()).toEqual(["a", "b"]));
-        await waitFor(() => expect(rendered.rpcCalls.some((c) => c.method === "listInboxOrder")).toBe(true));
-        const a = within(active).getByRole("link", { name: "a" });
-        if (gesture === "keyboard") fireEvent.keyDown(a, { key: "ArrowDown", altKey: true });
-        else {
-          vi.mocked(document.elementFromPoint).mockReturnValue(
-            within(active).getByRole("link", { name: "b" }).closest("li")!,
-          );
-          fireEvent.pointerDown(a, { button: 0, clientX: 20, clientY: 0, pointerId: 1 });
-          fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 60, pointerId: 1 });
-          expect(visible()).toEqual(["b", "a"]);
-          fireEvent.pointerUp(window, { clientX: 20, clientY: 60, pointerId: 1 });
-        }
-        await waitFor(() => expect(rendered.rpcCalls.filter((c) => c.method === "reorderInbox")).toHaveLength(1));
-        const actual = rendered.rpcCalls.find((c) => c.method === "reorderInbox")!.input;
-        expect(actual).toEqual({ inboxThreadIds: ["b", "hidden", "a", "ca", "cb"] });
-      },
-    );
-    it.each(["keyboard", "pointer"])("F1 keeps unrepresented project slot: %s", async (gesture) => {
+    it.each(["keyboard", "pointer"])("keeps hidden sibling slot: %s", async (gesture) => {
+      window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web"]));
+      const order = ["a", "hidden", "b", "ca", "cb"];
+      const rendered = renderSlot(inbox, listProps, {
+        sidebarThreads: {
+          status: "ready",
+          projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
+          threads: [
+            ...["a", "hidden", "b"].map((id) => thread({ id, title: id, projectId: "web", updatedAt: Date.now() })),
+            thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
+            thread({ id: "cb", title: "cb", projectId: "web", parentThreadId: "b", hasPendingInteraction: true }),
+          ],
+        },
+        rpc: {
+          getSidebarSettings: () => defaultSidebarSettings,
+          listLifecycle: () => ({ rows: [] }),
+          listInboxOrder: () => ({ inboxThreadIds: order }),
+          reorderInbox: (input) => input,
+        },
+      });
+      const active = screen.getByRole("region", { name: "Active" });
+      const visible = () => rowLinks(active).map((e) => e.getAttribute("aria-label"));
+      await waitFor(() => expect(visible()).toEqual(["a", "b"]));
+      await waitFor(() => expect(rendered.rpcCalls.some((c) => c.method === "listInboxOrder")).toBe(true));
+      const a = within(active).getByRole("link", { name: "a" });
+      if (gesture === "keyboard") fireEvent.keyDown(a, { key: "ArrowDown", altKey: true });
+      else {
+        vi.mocked(document.elementFromPoint).mockReturnValue(
+          within(active).getByRole("link", { name: "b" }).closest("li")!,
+        );
+        fireEvent.pointerDown(a, { button: 0, clientX: 20, clientY: 0, pointerId: 1 });
+        fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 60, pointerId: 1 });
+        expect(visible()).toEqual(["b", "a"]);
+        fireEvent.pointerUp(window, { clientX: 20, clientY: 60, pointerId: 1 });
+      }
+      await waitFor(() => expect(rendered.rpcCalls.filter((c) => c.method === "reorderInbox")).toHaveLength(1));
+      const actual = rendered.rpcCalls.find((c) => c.method === "reorderInbox")!.input;
+      expect(actual).toEqual({ inboxThreadIds: ["b", "hidden", "a", "ca", "cb"] });
+    });
+    it.each(["keyboard", "pointer"])("moves a project past a folded project: %s", async (gesture) => {
       window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-      window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
+      window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web", "api", "hidden-project"]));
       const order = ["a", "hidden-project", "x", "b", "ca", "cx"];
       const rendered = renderSlot(inbox, listProps, {
         sidebarThreads: {
@@ -244,9 +237,11 @@ describe("ThreadInbox", () => {
       });
       const active = screen.getByRole("region", { name: "Active" });
       await waitFor(() => expect(rowLinks(active).map((e) => e.getAttribute("aria-label"))).toEqual(["a", "x"]));
-      const x = within(active).getByRole("link", { name: "x" });
-      if (gesture === "keyboard") fireEvent.keyDown(x, { key: "ArrowUp", altKey: true });
-      else {
+      const x = within(active).getByRole("button", { name: "api (1)" });
+      if (gesture === "keyboard") {
+        fireEvent.keyDown(x, { key: "ArrowUp", altKey: true });
+        fireEvent.keyDown(x, { key: "ArrowUp", altKey: true });
+      } else {
         vi.mocked(document.elementFromPoint).mockReturnValue(
           within(active).getByRole("link", { name: "a" }).closest("li")!,
         );
@@ -254,7 +249,7 @@ describe("ThreadInbox", () => {
         fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 30, pointerId: 1 });
         fireEvent.pointerUp(window, { clientX: 20, clientY: 30, pointerId: 1 });
       }
-      // The unshown project keeps its slot after the project it followed.
+      // Collapsed headers participate even when they have no visible rows.
       await waitFor(() => expect(savedProjectOrder()).toEqual(["api", "web", "hidden-project"]));
       expect(rendered.rpcCalls.filter((c) => c.method === "reorderInbox")).toEqual([]);
       expect(rowLinks(active).map((e) => e.getAttribute("aria-label"))).toEqual(["x", "a"]);
@@ -262,7 +257,7 @@ describe("ThreadInbox", () => {
 
     it("F1 rebases participating siblings onto a pushed order without moving hidden slots", async () => {
       window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-      window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
+      window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web"]));
       let order = ["a", "hidden", "b", "z", "ca", "cb"];
       const rendered = renderSlot(inbox, listProps, {
         sidebarThreads: {
@@ -304,89 +299,93 @@ describe("ThreadInbox", () => {
       expect(visible()).toEqual(["b", "a"]);
     });
 
-    it.each(["singleton-grows", "source-joins-target"])("F2 cancels a vanished moving unit key: %s", async (change) => {
-      window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-      window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
-      const rows = [
-        thread({ id: "a", title: "a", projectId: "web", updatedAt: Date.now() }),
-        thread({ id: "x", title: "x", projectId: "api", updatedAt: Date.now() }),
-        thread({ id: "y", title: "y", projectId: "zed", updatedAt: Date.now() }),
-        thread({ id: "b", title: "b", projectId: "web", updatedAt: Date.now() }),
-        ...[
-          ["ca", "a", "web"],
-          ["cx", "x", "api"],
-          ["cy", "y", "zed"],
-        ].map(([id, parentThreadId, projectId]) =>
-          thread({ id, title: id, parentThreadId, projectId, hasPendingInteraction: true }),
-        ),
-      ];
-      let order = ["a", "x", "y", "b", "ca", "cx", "cy"];
-      const rendered = renderSlot(
-        inbox,
-        { ...listProps, activeThreadId: null },
-        {
-          sidebarThreads: {
-            status: "ready",
-            threads: rows,
-            projects: ["web", "api", "zed"].map((id) => ({
-              id,
-              name: id,
-              isPersonal: false,
-              href: "",
-              settingsHref: "",
-            })),
-          },
-          rpc: {
-            getSidebarSettings: () => defaultSidebarSettings,
-            listLifecycle: () => ({ rows: [] }),
-            listInboxOrder: () => ({ inboxThreadIds: order }),
-            reorderInbox: (input) => {
-              order = (input as { inboxThreadIds: string[] }).inboxThreadIds;
-              return { inboxThreadIds: order };
+    it.each(["singleton-grows", "source-joins-target"])(
+      "tracks project identity while dragging: %s",
+      async (change) => {
+        window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
+        window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web", "api", "zed"]));
+        const rows = [
+          thread({ id: "a", title: "a", projectId: "web", updatedAt: Date.now() }),
+          thread({ id: "x", title: "x", projectId: "api", updatedAt: Date.now() }),
+          thread({ id: "y", title: "y", projectId: "zed", updatedAt: Date.now() }),
+          thread({ id: "b", title: "b", projectId: "web", updatedAt: Date.now() }),
+          ...[
+            ["ca", "a", "web"],
+            ["cx", "x", "api"],
+            ["cy", "y", "zed"],
+          ].map(([id, parentThreadId, projectId]) =>
+            thread({ id, title: id, parentThreadId, projectId, hasPendingInteraction: true }),
+          ),
+        ];
+        let order = ["a", "x", "y", "b", "ca", "cx", "cy"];
+        const rendered = renderSlot(
+          inbox,
+          { ...listProps, activeThreadId: null },
+          {
+            sidebarThreads: {
+              status: "ready",
+              threads: rows,
+              projects: ["web", "api", "zed"].map((id) => ({
+                id,
+                name: id,
+                isPersonal: false,
+                href: "",
+                settingsHref: "",
+              })),
+            },
+            rpc: {
+              getSidebarSettings: () => defaultSidebarSettings,
+              listLifecycle: () => ({ rows: [] }),
+              listInboxOrder: () => ({ inboxThreadIds: order }),
+              reorderInbox: (input) => {
+                order = (input as { inboxThreadIds: string[] }).inboxThreadIds;
+                return { inboxThreadIds: order };
+              },
             },
           },
-        },
-      );
-      const active = screen.getByRole("region", { name: "Active" });
-      const visible = () => rowLinks(active).map((row) => row.getAttribute("aria-label"));
-      await waitFor(() => expect(visible()).toEqual(["a", "x", "y"]));
-      vi.mocked(document.elementFromPoint).mockReturnValue(
-        within(active).getByRole("link", { name: "a" }).closest("li")!,
-      );
-      fireEvent.pointerDown(within(active).getByRole("link", { name: "x" }), {
-        button: 0,
-        clientX: 20,
-        clientY: 90,
-        pointerId: 1,
-      });
-      fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 30, pointerId: 1 });
-      expect(visible()).toEqual(["x", "a", "y"]);
-      // Update the public harness input, then refresh through its public event drivers.
-      if (change === "singleton-grows") {
-        rows.push(thread({ id: "x2", title: "x2", projectId: "api", updatedAt: Date.now() }));
-        order = ["a", "x", "y", "b", "x2", "ca", "cx", "cy"];
-      } else {
-        const index = rows.findIndex((row) => row.id === "x");
-        rows[index] = { ...rows[index]!, projectId: "web" };
-      }
-      const expected = [...order];
-      await rendered.behavior.emitRealtime("lifecycle", {});
-      await rendered.behavior.emitRealtime("inbox-order", {});
-      await waitFor(() => expect(visible()).toEqual(["a", "x", "y"]));
-      fireEvent.pointerUp(window, { clientX: 20, clientY: 30, pointerId: 1 });
-      await act(async () => {});
-      expect({ order, rpc: rendered.rpcCalls.filter((call) => call.method === "reorderInbox") }).toEqual({
-        order: expected,
-        rpc: [],
-      });
-      expect(visible()).toEqual(["a", "x", "y"]);
-      expect(active.querySelector("[data-drag-preview]")).toBeNull();
-      expect(document.body.style.cursor).toBe("");
-    });
+        );
+        const active = screen.getByRole("region", { name: "Active" });
+        const visible = () => rowLinks(active).map((row) => row.getAttribute("aria-label"));
+        await waitFor(() => expect(visible()).toEqual(["a", "x", "y"]));
+        vi.mocked(document.elementFromPoint).mockReturnValue(
+          within(active).getByRole("link", { name: "a" }).closest("li")!,
+        );
+        fireEvent.pointerDown(within(active).getByRole("button", { name: "api (1)" }), {
+          button: 0,
+          clientX: 20,
+          clientY: 90,
+          pointerId: 1,
+        });
+        fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 30, pointerId: 1 });
+        expect(visible()).toEqual(["x", "a", "y"]);
+        // Update the public harness input, then refresh through its public event drivers.
+        if (change === "singleton-grows") {
+          rows.push(thread({ id: "x2", title: "x2", projectId: "api", updatedAt: Date.now() }));
+          order = ["a", "x", "y", "b", "x2", "ca", "cx", "cy"];
+        } else {
+          const index = rows.findIndex((row) => row.id === "x");
+          rows[index] = { ...rows[index]!, projectId: "web" };
+        }
+        const expected = [...order];
+        await rendered.behavior.emitRealtime("lifecycle", {});
+        await rendered.behavior.emitRealtime("inbox-order", {});
+        const after = change === "singleton-grows" ? ["x", "a", "y"] : ["a", "x", "y"];
+        await waitFor(() => expect(visible()).toEqual(after));
+        fireEvent.pointerUp(window, { clientX: 20, clientY: 30, pointerId: 1 });
+        await act(async () => {});
+        expect({ order, rpc: rendered.rpcCalls.filter((call) => call.method === "reorderInbox") }).toEqual({
+          order: expected,
+          rpc: [],
+        });
+        expect(visible()).toEqual(after);
+        expect(active.querySelector("[data-drag-preview]")).toBeNull();
+        expect(document.body.style.cursor).toBe("");
+      },
+    );
 
     it("F2 preserves the member-shrinks no-op", async () => {
       window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
-      window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
+      window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web"]));
       const rows = [
         ...["a", "hidden", "b"].map((id) => thread({ id, title: id, projectId: "web", updatedAt: Date.now() })),
         thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
@@ -474,25 +473,43 @@ describe("ThreadInbox", () => {
         lifecycleRows = threadIds.map(settledRow);
         await rendered.behavior.emitRealtime("lifecycle", {});
       };
-      await waitFor(() => expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Loose X", "Loose Y"]));
+      await waitFor(() =>
+        expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Api (1)", "Loose X", "Zed (1)", "Loose Y"]),
+      );
       await waitFor(() => expect(savedProjectOrder()).toEqual(["web", "api", "zed"]));
 
       // The project's first thread leaves: its other thread keeps the slot.
       await settle("w1");
-      await waitFor(() => expect(layout()).toEqual(["Web two", "Loose X", "Loose Y"]));
+      await waitFor(() => expect(layout()).toEqual(["Web (1)", "Web two", "Api (1)", "Loose X", "Zed (1)", "Loose Y"]));
       // And it comes back to the same place.
       await settle();
-      await waitFor(() => expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Loose X", "Loose Y"]));
+      await waitFor(() =>
+        expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Api (1)", "Loose X", "Zed (1)", "Loose Y"]),
+      );
       // A project with nothing in Active keeps its slot for when it returns.
       await settle("x");
-      await waitFor(() => expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Loose Y"]));
+      await waitFor(() => expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Zed (1)", "Loose Y"]));
       await settle();
-      await waitFor(() => expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Loose X", "Loose Y"]));
+      await waitFor(() =>
+        expect(layout()).toEqual(["Web (2)", "Web one", "Web two", "Api (1)", "Loose X", "Zed (1)", "Loose Y"]),
+      );
 
       // A project new to the view starts at the top.
       rows.push(thread({ id: "n1", projectId: "new", title: "New one", createdAt: Date.now(), updatedAt: Date.now() }));
       await rendered.behavior.emitRealtime("lifecycle", {});
-      await waitFor(() => expect(layout()).toEqual(["New one", "Web (2)", "Web one", "Web two", "Loose X", "Loose Y"]));
+      await waitFor(() =>
+        expect(layout()).toEqual([
+          "New (1)",
+          "New one",
+          "Web (2)",
+          "Web one",
+          "Web two",
+          "Api (1)",
+          "Loose X",
+          "Zed (1)",
+          "Loose Y",
+        ]),
+      );
       await waitFor(() => expect(savedProjectOrder()).toEqual(["new", "web", "api", "zed"]));
       expect(rendered.rpcCalls.filter((call) => call.method.startsWith("reorder"))).toEqual([]);
     });
@@ -555,10 +572,10 @@ describe("ThreadInbox", () => {
       expect(header.getAttribute("aria-expanded")).toBe("true");
     });
 
-    it("moves a lone thread over a whole project from the keyboard", async () => {
+    it("moves a single-thread project over a whole project from the keyboard", async () => {
       let saved: string[] | null = null;
       renderProjects((ids) => (saved = ids));
-      const card = await screen.findByRole("link", { name: "Loose X" });
+      const card = await screen.findByRole("button", { name: "Api (1)" });
       fireEvent.keyDown(card, { key: "ArrowUp", altKey: true });
       await waitFor(() => expect(savedProjectOrder()).toEqual(["api", "web", "zed"]));
       expect(saved).toBeNull();

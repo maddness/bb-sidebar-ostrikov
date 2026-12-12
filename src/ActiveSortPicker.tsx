@@ -17,15 +17,11 @@ export function ActiveSortPicker({
   onModeChange,
   groupEnvironments,
   onGroupEnvironmentsChange,
-  groupSingleThreadProjects,
-  onGroupSingleThreadProjectsChange,
 }: {
   mode: ActiveSortMode;
   onModeChange: (mode: ActiveSortMode) => void;
   groupEnvironments: boolean;
   onGroupEnvironmentsChange: (enabled: boolean) => void;
-  groupSingleThreadProjects: boolean;
-  onGroupSingleThreadProjectsChange: (enabled: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const groupName = useId();
@@ -92,11 +88,6 @@ export function ActiveSortPicker({
         </div>
         {mode === "project" ? (
           <div className="mt-1 border-t border-border pt-1">
-            <SortOption
-              label="Group single-thread projects"
-              checked={groupSingleThreadProjects}
-              onChange={onGroupSingleThreadProjectsChange}
-            />
             <SortOption label="Group by worktree" checked={groupEnvironments} onChange={onGroupEnvironmentsChange} />
           </div>
         ) : null}

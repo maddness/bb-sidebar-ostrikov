@@ -105,7 +105,7 @@ it("keeps selection usable when session storage is unavailable", () => {
 });
 
 it("filters every shelf without changing lifecycle or order", async () => {
-  const shelves = ["Pinned", "Active", "Working", "Inactive", "Snoozed", "Parked", "Settled"];
+  const shelves = ["Pinned", "Active", "Automations", "Working", "Inactive", "Snoozed", "Parked", "Settled"];
   const now = Date.now();
   localStorage.setItem(
     STORAGE_KEYS.shelfExpansion.key,
@@ -119,6 +119,7 @@ it("filters every shelf without changing lifecycle or order", async () => {
         projectId: id,
         title: `${id} ${shelf}`,
         isPinned: shelf === "Pinned",
+        originPluginId: shelf === "Automations" ? "automations" : null,
         indicator: shelf === "Working" ? "runtime" : "none",
         updatedAt: shelf === "Inactive" ? now - 24 * 60 * 60_000 : now,
       }),
@@ -128,6 +129,7 @@ it("filters every shelf without changing lifecycle or order", async () => {
     sidebarThreads: { status: "ready", projects, threads },
     rpc: {
       getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true }),
+      listAutomationTargets: () => projects.map(({ id }) => `${id}-Automations`),
       listLifecycle: () => ({
         rows: projects.flatMap(({ id }) => [
           { threadId: `${id}-Snoozed`, snoozedAt: now, snoozedUntil: now + 60_000, settledAt: null },

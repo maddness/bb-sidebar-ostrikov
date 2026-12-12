@@ -44,8 +44,8 @@ it.each(["success", "error", "message"] as const)("preserves %s content, timing,
     className: "extra",
     classNames: { description: "description" },
   };
-  toast[method]("Thread settled", options);
-  expect(sonner[method]).toHaveBeenCalledWith("Thread settled", {
+  toast[method]("Operation complete", options);
+  expect(sonner[method]).toHaveBeenCalledWith("Operation complete", {
     ...options,
     className: "bb-sidebar-toast extra",
   });
@@ -57,4 +57,9 @@ it("passes dismissals to the host unchanged", () => {
   sonner.dismiss.mockReturnValue("settled-ports:thread");
   expect(toast.dismiss("settled-ports:thread")).toBe("settled-ports:thread");
   expect(sonner.dismiss).toHaveBeenCalledWith("settled-ports:thread");
+});
+
+it.each(["Thread parked", "Thread settled"])("marks the %s success toast as silent", (message) => {
+  toast.success(message);
+  expect(sonner.success).toHaveBeenCalledWith(message, { className: "bb-sidebar-toast bb-sidebar-silent-toast" });
 });

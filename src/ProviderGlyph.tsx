@@ -23,7 +23,7 @@ function providerMaskStyle(logoUrl: string): CSSProperties {
 /**
  * The agent a thread runs on, resolved from bb's live provider directory.
  *
- * Ends the card's third line or a compact row. A provider without a served
+ * Starts the indicators below the title. A provider without a served
  * logo, or one missing from the current directory, gets a neutral dot.
  */
 export function ProviderGlyph({

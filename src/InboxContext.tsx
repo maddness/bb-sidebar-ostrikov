@@ -36,7 +36,7 @@ interface InboxContextInputs {
   now: number;
   onNavigate: () => void;
   parkThread: (thread: PluginSidebarThread) => void;
-  settleThread: (thread: PluginSidebarThread) => void;
+  settleThread: (thread: PluginSidebarThread) => Promise<boolean>;
   snoozeThread: (thread: PluginSidebarThread, until: number) => void;
   toggleChildExpansion: (threadId: string) => void;
   setRenamingShelfLocks: ReturnType<typeof useRenamingShelfLocks>[1];

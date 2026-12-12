@@ -53,7 +53,10 @@ describe("row context menu", () => {
       await parkFromMenu(within(region).getByText("Current"), action);
       await waitFor(() =>
         expect(rendered.navigateCalls).toEqual([
-          { method: "toCompose", options: { projectId: "proj_1", focusPrompt: true } },
+          {
+            method: "toCompose",
+            options: action === "snooze" ? { projectId: "proj_1", focusPrompt: true } : { projectId: "proj_1" },
+          },
         ]),
       );
     });

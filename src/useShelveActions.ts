@@ -13,41 +13,50 @@ export function useShelveActions({
   lifecycle,
   activeThreadId,
   onNavigate,
+  openBackgroundComposer,
 }: {
   threads: readonly PluginSidebarThread[];
   scope: readonly string[];
   lifecycle: LifecycleApi;
   activeThreadId: string | null;
   onNavigate: () => void;
+  openBackgroundComposer: (projectId: string) => void;
 }) {
   const navigate = useBbNavigate();
   const activeThreadIdRef = useRef(activeThreadId);
   activeThreadIdRef.current = activeThreadId;
 
-  const parkActiveThread = useCallback(
-    async (thread: PluginSidebarThread, mutation: () => Promise<boolean>) => {
-      const parked = await mutation();
-      if (!parked || activeThreadIdRef.current !== thread.id) return;
-
-      // Never land on a thread the user did not pick.
-      navigate.toCompose({ projectId: thread.projectId, focusPrompt: true });
+  const openFocusedComposer = useCallback(
+    (projectId: string) => {
+      navigate.toCompose({ projectId, focusPrompt: true });
       onNavigate();
     },
     [navigate, onNavigate],
   );
 
+  const shelveActiveThread = useCallback(
+    async (thread: PluginSidebarThread, mutation: () => Promise<boolean>, openComposer = openFocusedComposer) => {
+      const shelved = await mutation();
+      if (shelved && activeThreadIdRef.current === thread.id) openComposer(thread.projectId);
+      return shelved;
+    },
+    [openFocusedComposer],
+  );
+
   const parkThread = useCallback(
-    (thread: PluginSidebarThread) => void parkActiveThread(thread, () => lifecycle.park(thread.id)),
-    [parkActiveThread, lifecycle],
+    (thread: PluginSidebarThread) =>
+      void shelveActiveThread(thread, () => lifecycle.park(thread.id), openBackgroundComposer),
+    [shelveActiveThread, lifecycle, openBackgroundComposer],
   );
   const settleThread = useCallback(
-    (thread: PluginSidebarThread) => void parkActiveThread(thread, () => lifecycle.settle(thread.id)),
-    [parkActiveThread, lifecycle],
+    (thread: PluginSidebarThread) =>
+      shelveActiveThread(thread, () => lifecycle.settle(thread.id), openBackgroundComposer),
+    [shelveActiveThread, lifecycle, openBackgroundComposer],
   );
   const snoozeThread = useCallback(
     (thread: PluginSidebarThread, until: number) =>
-      void parkActiveThread(thread, () => lifecycle.snooze(thread.id, until)),
-    [parkActiveThread, lifecycle],
+      void shelveActiveThread(thread, () => lifecycle.snooze(thread.id, until)),
+    [shelveActiveThread, lifecycle],
   );
   useSnoozeCommands(threads, scope, lifecycle, snoozeThread);
 

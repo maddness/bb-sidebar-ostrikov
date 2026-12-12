@@ -39,11 +39,8 @@ export const STATUS_SLOT_CLASS = "flex w-20 shrink-0 items-center justify-end";
 export const TRAILING_GLYPH_BOX_CLASS = "flex size-3.5 shrink-0 items-center justify-center";
 
 /**
- * Status OR age, never both: the glyph already implies the row is current, and
- * the age only earns its place once the thread has nothing to say.
- *
- * A live status carries how long the work has run ("Working · 5m"), so the
- * slot answers "is it stuck?" as well as "what is it doing?".
+ * Only the running duration is painted. Keep the descriptive status for
+ * assistive technology and the working-time plugin, which tints live rows.
  */
 export function StatusOrTime({
   thread: listedThread,
@@ -61,17 +58,16 @@ export function StatusOrTime({
     return <RateLimitRecovery thread={listedThread} />;
   }
   if (rowStatus) {
-    // bb's glyph for another plugin's status, in place of the label; the age stays.
+    // The clock is independent of status overrides.
     return (
       <span className="flex items-center gap-1">
         <StillThreadStatusGlyph indicator="none" rowStatus={rowStatus} size="compact" />
-        <span className="tabular-nums text-2xs text-muted-foreground">{relativeTimeLabel(thread.updatedAt, now)}</span>
       </span>
     );
   }
   const status = threadShortStatus(thread);
   if (status === null && !isKnownIndicator(thread.indicator)) {
-    // A kind bb added after this build: bb's glyph and label, then the age.
+    // A kind bb added after this build: bb's glyph and label.
     return (
       <span className="flex items-center gap-1">
         <span
@@ -81,18 +77,20 @@ export function StatusOrTime({
         >
           <StillThreadStatusGlyph indicator={thread.indicator} size="compact" />
         </span>
-        <span className="tabular-nums text-2xs text-muted-foreground">{relativeTimeLabel(thread.updatedAt, now)}</span>
       </span>
     );
   }
   if (status !== null) {
-    const label = shortStatusLabel(status, workingSince.get(thread.id), now);
+    const start = workingSince.get(thread.id);
+    const label = shortStatusLabel(status, start, now);
+    const elapsed = start === undefined ? "now" : relativeTimeLabel(start, now);
     return (
       <span
+        data-run-time={status.showsDuration ? (elapsed === "now" ? "<1m" : elapsed) : undefined}
         aria-label={status.ariaLabel ?? (thread.hasPendingInteraction ? label : (thread.indicatorLabel ?? label))}
         className={cn(
           "max-w-full truncate text-2xs font-medium",
-          status.showsDuration && "tabular-nums",
+          status.showsDuration ? "tabular-nums" : "sr-only",
           status.className,
         )}
       >
@@ -100,9 +98,7 @@ export function StatusOrTime({
       </span>
     );
   }
-  return (
-    <span className="tabular-nums text-2xs text-muted-foreground">{relativeTimeLabel(thread.updatedAt, now)}</span>
-  );
+  return <span className="sr-only">Idle</span>;
 }
 
 /**

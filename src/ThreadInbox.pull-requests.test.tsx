@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { inbox, thread, listProps, render, loadInboxApp, stubIntersectionObservers } from "./test-inbox";
 
@@ -11,7 +11,7 @@ await loadInboxApp();
 describe("pull request badge", () => {
   it("mounts pull request lookups only while the row is visible", async () => {
     const { observers, instances, notify } = stubIntersectionObservers();
-    const row = () => screen.getByRole("link", { name: "A thread" }).closest("li")!;
+    const row = () => screen.getByRole("link", { name: "A thread" }).closest("[data-parent-card]")!;
     try {
       const view = withPr("none");
       await waitFor(() => expect(observers.has(row())).toBe(true));
@@ -73,6 +73,58 @@ describe("pull request badge", () => {
       },
     });
 
+  it("keeps separate review pills on a parent and its child", async () => {
+    renderSlot(inbox, listProps, {
+      sidebarThreads: {
+        status: "ready",
+        threads: [
+          thread({ id: "thr_parent", title: "Parent", environment: prEnvironment }),
+          thread({
+            id: "thr_child",
+            title: "Child",
+            parentThreadId: "thr_parent",
+            environment: {
+              ...prEnvironment,
+              id: "env_arc",
+              path: "/checkout/arcadia-wt/users/author/fix-flake/taxi",
+              branchName: null,
+              isWorktree: false,
+            },
+          }),
+        ],
+        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+      },
+      rpc: {
+        listLifecycle: () => ({ rows: [] }),
+        getArcanumReviews: () => ({ env_arc: "MRGD" }),
+        pullRequests: () => ({
+          env_pr: {
+            outcome: "available",
+            pullRequest: {
+              number: 412,
+              title: "GitHub PR",
+              url: "https://github.com/o/r/pull/412",
+              state: "open",
+              review: { state: "approved" },
+              attention: "checks_pending",
+            },
+          },
+        }),
+      },
+    });
+
+    const approved = await screen.findByText("LGTM");
+    expect(approved.className).toContain("--bb-sidebar-badge-done-bg");
+    expect(approved.className).toContain("rounded-full");
+    expect(approved.closest("[data-thread-footer]")).toBeTruthy();
+    expect(within(approved.closest<HTMLElement>("[data-parent-card]")!).getByText("Parent")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /1 child thread/ }));
+    const merged = await within(screen.getByRole("link", { name: /Open child thread: Child/ })).findByText("MRGD");
+    expect(merged.className).toContain("--bb-sidebar-badge-merged-bg");
+    expect(merged.className).toContain("rounded-full");
+    expect(within(merged.parentElement!).getByText("Child")).toBeTruthy();
+  });
+
   it("links the PR number out to the git host", async () => {
     withPr("none");
     const badge = await screen.findByRole("link", { name: "#412" });
@@ -131,4 +183,41 @@ describe("pull request badge", () => {
       "text-[color:var(--bb-sidebar-pr-merged)]",
     );
   });
+});
+
+it("does not fetch reviews while lifecycle is loading or for expanded settled rows", async () => {
+  const reviews = vi.fn(() => ({}));
+  const view = renderSlot(inbox, listProps, {
+    sidebarThreads: {
+      status: "ready",
+      projects: [],
+      threads: [
+        thread({
+          id: "done",
+          title: "Settled work",
+          environment: {
+            id: "env_done",
+            name: "Done",
+            branchName: "done",
+            path: "/checkout/arcadia-wt/users/dev/done",
+            isWorktree: true,
+            workspaceDisplayKind: "managed-worktree",
+            providerId: null,
+          },
+        }),
+      ],
+    },
+    rpc: {
+      listLifecycle: () => ({
+        rows: [{ threadId: "done", settledAt: Date.now(), snoozedUntil: null, snoozedAt: null }],
+      }),
+      getArcanumReviews: reviews,
+      pullRequests: reviews,
+    },
+  });
+  const shelf = await screen.findByRole("region", { name: "Settled" });
+  fireEvent.click(within(shelf).getByRole("button", { expanded: false }));
+  await within(shelf).findByText("Settled work");
+  expect(reviews).not.toHaveBeenCalled();
+  view.unmount();
 });

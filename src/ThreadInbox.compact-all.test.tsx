@@ -55,7 +55,7 @@ describe("Compact all threads", () => {
     }
     // Needs-attention and unread stay one line, with their status and weight.
     expect(within(card("Asking work")).getByText(/Needs you|Waiting/)).toBeDefined();
-    expect(within(card("Unread work")).getByText("Unread work").className).toContain("font-medium");
+    expect(within(card("Unread work")).getByText("Unread work").className).toContain("font-normal");
     expect(within(card("Parent work")).getByRole("button", { name: /^1 child thread/ })).toBeDefined();
     // The unpin control waits for hover on a one-line row, as on full cards.
     const unpin = within(card("Pinned work")).getByRole("button", { name: "Unpin Pinned work" });

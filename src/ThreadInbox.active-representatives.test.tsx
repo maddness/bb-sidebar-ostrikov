@@ -56,7 +56,7 @@ describe("scoped active representative regressions", () => {
     ["A", "Grandchild A"],
     ["B", "Deep B"],
   ])("chooses the nearest alternating-project flat ancestor in %s", async (scope, title) => {
-    window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
+    window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["A", "B"]));
     renderSlot(
       inbox,
       { ...listProps, activeThreadId: "deep" },

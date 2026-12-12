@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import {
+  clockPaused,
   EMPTY_WORKING_SINCE,
   readWorkingSince,
   reconcileWorkingSince,
@@ -32,9 +33,13 @@ export function useWorkingSince(
   status: "error" | "loading" | "ready",
 ): WorkingSince {
   const [workingSince, setWorkingSince] = useState<WorkingSince>(readWorkingSince);
+  const paused = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (status !== "ready") return;
-    setWorkingSince((previous) => reconcileWorkingSince(previous, threads, Date.now()));
+    const before = paused.current;
+    paused.current = new Set(threads.filter(clockPaused).map((t) => t.id));
+    const now = Date.now();
+    setWorkingSince((previous) => reconcileWorkingSince(previous, threads, now, before));
   }, [threads, status]);
   useEffect(() => {
     if (workingSince === EMPTY_WORKING_SINCE) return;

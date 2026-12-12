@@ -46,6 +46,23 @@ describe("ThreadInbox", () => {
     expect(childList.closest("[data-parent-card]")).toBeNull();
   });
 
+  it("keeps a manually collapsed list hidden after remount even when a child is working", () => {
+    const threads = [
+      thread({ id: "parent", title: "Parent" }),
+      thread({ id: "working", title: "Working child", parentThreadId: "parent", indicator: "runtime" }),
+    ];
+    const first = render(threads);
+    const chip = screen.getByRole("button", { name: /^1 child thread/ });
+    fireEvent.click(chip);
+    fireEvent.click(chip);
+    first.lifecycle.unmount();
+
+    render(threads);
+    expect(screen.queryByRole("list", { name: "Child threads" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^1 child thread/ }));
+    expect(screen.getByText("Working child")).toBeDefined();
+  });
+
   it("prunes expansion state for parents that no longer have children", async () => {
     window.localStorage.setItem("bb-sidebar:child-expansion:v1", JSON.stringify(["parent", "deleted-parent"]));
     render([

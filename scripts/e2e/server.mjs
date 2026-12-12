@@ -249,7 +249,7 @@ trace_exporter = "none"
     });
     symlinkSync(runtimeModules, join(pluginDir, "node_modules"));
     await run(bb, ["plugin", "install", `path:${pluginDir}`, "--yes"]);
-    await run(bb, ["settings", "ui", "set", "sidebar.threadListProvider", "bb-sidebar/inbox"]);
+    await run(bb, ["settings", "ui", "set", "sidebar.threadListProvider", "bb-sidebar-ostrikov/inbox"]);
     await run(bb, ["settings", "general", "onboardingCompletedAt", new Date().toISOString()]);
     const repo = join(scratch, "repo");
     await run("git", ["init", "--initial-branch=main", repo]);

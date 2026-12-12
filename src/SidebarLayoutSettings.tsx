@@ -81,6 +81,17 @@ export function SidebarLayoutSettings({
         }
       />
       <SettingRow
+        title="AI progress summaries"
+        description="Send short excerpts of visible threads’ assistant replies to the selected thread title service. This can use paid quota. Leave off for local captions."
+        control={
+          <Switch
+            label="AI progress summaries"
+            checked={draft.aiProgress}
+            onChange={(checked) => update("aiProgress", checked)}
+          />
+        }
+      />
+      <SettingRow
         title="Working shelf"
         experimental
         description="Keep working threads in their own shelf. They return to Active when work finishes, fails, or needs you. Pinned threads stay pinned."

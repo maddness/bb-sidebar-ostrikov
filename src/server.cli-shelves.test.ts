@@ -77,6 +77,91 @@ const legacySettledTree = () => ({
 });
 
 describe("bb sidebar list places children on their parent's shelf", () => {
+  it("requires an enabled recurring job for both existing and spawned threads", async () => {
+    const threads = [
+      projectThread({ id: "scheduled" }),
+      projectThread({ id: "child", parentThreadId: "scheduled" }),
+      projectThread({ id: "new", originPluginId: "automations" }),
+      projectThread({ id: "paused", originPluginId: "automations" }),
+      projectThread({ id: "pinned", originPluginId: "automations", pinnedAt: 5 }),
+      projectThread({ id: "done", originPluginId: "automations" }),
+      projectThread({ id: "manual" }),
+    ];
+    const { harness, ids } = await loadWith(threads, { done: { settledAt: 100 } });
+    const recurring = {
+      id: "daily",
+      projectId: "proj_1",
+      enabled: true,
+      execution: { mode: "agent", targetThreadId: "scheduled", prompt: "private" },
+      trigger: { triggerType: "schedule" },
+    };
+    harness.inspection.sdk.stub("plugins.callRpc", async ({ method }) =>
+      method === "automations_runs"
+        ? { runs: [{ threadId: "new" }], nextCursor: null }
+        : {
+            automations: [
+              recurring,
+              recurring,
+              { ...recurring, id: "fresh", execution: { mode: "agent" }, lastRunThreadId: "new" },
+              { ...recurring, id: "off", enabled: false, execution: { mode: "agent" }, lastRunThreadId: "paused" },
+              { ...recurring, enabled: false, execution: { mode: "agent", targetThreadId: "paused" } },
+              {
+                ...recurring,
+                trigger: { triggerType: "once" },
+                execution: { mode: "agent", targetThreadId: "manual" },
+              },
+              { ...recurring, execution: { mode: "script" } },
+              { problem: "invalid-stored-data" },
+            ].map((automation) => ({ automation })),
+          },
+    );
+    expect(await harness.behavior.callRpc("listAutomationTargets", {})).toEqual(["scheduled"]);
+    expect(await ids(["--all", "--state", "automations"])).toEqual(["child", "new", "scheduled"]);
+    expect(await ids(["--all", "--state", "active"])).toEqual(["manual", "paused", "pinned"]);
+    expect(await ids(["--all", "--state", "settled"])).toEqual(["done"]);
+    await harness.behavior.callRpc("updateSidebarSettings", { automationExcludedThreadIds: ["scheduled"] });
+    await harness.behavior.callRpc("updateSidebarSettings", { workingShelf: true });
+    expect(await ids(["--all", "--state", "automations"])).toEqual(["new"]);
+    expect(await ids(["--all", "--state", "active"])).toEqual(["child", "manual", "paused", "pinned", "scheduled"]);
+  });
+
+  it("only keeps older runs while their own schedule is enabled", async () => {
+    const threads = ["first", "last", "disabled"].map((id) => projectThread({ id, originPluginId: "automations" }));
+    const { harness, ids } = await loadWith(threads, {});
+    let enabled = true;
+    const calls: unknown[] = [];
+    harness.inspection.sdk.stub("plugins.callRpc", async ({ method, input }) => {
+      if (method === "automations_overview") {
+        return {
+          automations: [
+            {
+              automation: {
+                id: "daily",
+                projectId: "proj_1",
+                enabled,
+                execution: { mode: "agent" },
+                trigger: { triggerType: "schedule" },
+                lastRunThreadId: "last",
+              },
+            },
+          ],
+        };
+      }
+      calls.push(input);
+      return calls.length === 1
+        ? { runs: [{ threadId: "last" }], nextCursor: "earlier" }
+        : { runs: [{ threadId: "first" }], nextCursor: null };
+    });
+    expect(await ids(["--state", "automations"])).toEqual(["first", "last"]);
+    enabled = false;
+    expect(await ids(["--state", "automations"])).toEqual([]);
+    expect(await ids(["--state", "active"])).toEqual(["disabled", "first", "last"]);
+    expect(calls).toEqual([
+      { projectId: "proj_1", automationId: "daily", limit: 200 },
+      { projectId: "proj_1", automationId: "daily", limit: 200, cursor: "earlier" },
+    ]);
+  });
+
   it("files the children of a settled parent under Settled, like the sidebar", async () => {
     const { threads, rows } = legacySettledTree();
     const { harness, shelves, ids } = await loadWith(threads, rows);

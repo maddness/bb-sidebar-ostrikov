@@ -1,7 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { Disc } from "./Disc";
-import { ProviderGlyph, type SidebarProvider } from "./ProviderGlyph";
+import type { SidebarProvider } from "./ProviderGlyph";
 import {
   childThreadSortOf,
   DEFAULT_SIDEBAR_SETTINGS,
@@ -49,16 +48,4 @@ export function compareChildThreads(
   const sign = sort.direction === "descending" ? -1 : 1;
   return (left, right) =>
     sign * (left[key] - right[key] || left.createdAt - right.createdAt || left.id.localeCompare(right.id));
-}
-
-/**
- * The mark before a child thread: its colour disc, or the agent it runs on
- * when the user prefers to tell children apart by provider.
- */
-export function ChildThreadIcon({ thread, discClassName }: { thread: PluginSidebarThread; discClassName?: string }) {
-  const { iconStyle, providerById } = useChildThreadDisplay();
-  if (iconStyle === "provider") {
-    return <ProviderGlyph providerId={thread.providerId} provider={providerById.get(thread.providerId) ?? null} />;
-  }
-  return <Disc thread={thread} className={discClassName} />;
 }

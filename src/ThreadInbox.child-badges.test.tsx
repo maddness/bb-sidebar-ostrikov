@@ -62,8 +62,8 @@ describe("ThreadInbox", () => {
     const providerGlyph = within(parentCard!).getByRole("img", {
       name: "Codex",
     });
-    expect(badge.compareDocumentPosition(machine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(machine.compareDocumentPosition(providerGlyph) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(machine.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(providerGlyph.compareDocumentPosition(machine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("button", { name: /No children.*child/i })).toBeNull();
     expect(screen.queryByText("One")).toBeNull();
   });
@@ -391,7 +391,7 @@ describe("ThreadInbox", () => {
           thread({ id: "parent", title: "Parent" }),
           thread({ id: "child", title: "Child", parentThreadId: "parent", hasPendingInteraction: true }),
         ],
-        projects: [],
+        projects: [{ id: "proj_1", name: "Example project", isPersonal: false, href: "", settingsHref: "" }],
       },
       providers: { status: "ready", providers: childProviders },
       rpc: {
@@ -400,16 +400,23 @@ describe("ThreadInbox", () => {
       },
     });
     const badge = await screen.findByRole("button", { name: /^1 child thread/ });
-    const row = screen.getByRole("link", { name: /^Open child thread: Child/ });
+    const link = screen.getByRole("link", { name: /^Open child thread: Child/ });
+    const row = link.closest<HTMLElement>("[data-child-thread-row]")!;
+    expect(link.querySelector("[data-child-provider-icon]")).toBeNull();
+    expect(link.querySelector("[data-project-working]")).toBeNull();
+    expect(row.querySelector("[data-child-card-metadata]")?.matches(":empty")).toBe(true);
     const disc = badge.querySelector<HTMLElement>("[data-child-thread-dot] span");
     expect(disc?.style.backgroundColor).toContain("oklch");
     expect(within(row).queryByRole("img", { name: "Codex" })).toBeNull();
 
     childIconStyle = "provider";
     await rendered.emitRealtime("sidebar-settings", {});
-    expect(await within(row).findByRole("img", { name: "Codex" })).toBeDefined();
+    const provider = await within(link).findByRole("img", { name: "Codex" });
+    const text = link.querySelector<HTMLElement>("[data-thread-copy]")!;
+    expect(within(text).getByText("Child")).toBeDefined();
+    expect(provider.closest("[data-child-provider-icon]")?.previousElementSibling).toBe(text);
     expect(badge.querySelector("[data-child-thread-dot] [role=img]")?.getAttribute("aria-label")).toBe("Codex");
-    expect(row.getAttribute("aria-label")).toContain("Needs you");
+    expect(link.getAttribute("aria-label")).toContain("Needs you");
 
     childIconStyle = "disc";
     await rendered.emitRealtime("sidebar-settings", {});
@@ -418,6 +425,6 @@ describe("ThreadInbox", () => {
     expect(badge.querySelector<HTMLElement>("[data-child-thread-dot] span")?.style.backgroundColor).toBe(
       disc?.style.backgroundColor,
     );
-    expect(row.getAttribute("aria-label")).toContain("Needs you");
+    expect(link.getAttribute("aria-label")).toContain("Needs you");
   });
 });

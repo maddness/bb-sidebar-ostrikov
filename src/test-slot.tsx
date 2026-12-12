@@ -7,6 +7,7 @@ import {
   type RenderSlotOptions,
 } from "@get-bb/plugin-sdk/testing/app";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
+import { useSidebarThreads } from "./bb-sdk";
 
 const SplitSources = createContext<Array<{ threadId: string }> | null>(null);
 installTestPluginRuntime();
@@ -63,7 +64,7 @@ export function renderSlot<Props extends object>(
       pin: response,
       unpin: response,
       archive: async ({ threadId }: { threadId: string }) => ({ ok: true as const, archivedThreadIds: [threadId] }),
-      unarchive: async () => ({ ok: true as const }),
+      unarchive: async () => ({ ok: true as const, progress: "complete" as const }),
       markRead: response,
       markUnread: response,
       experimental_listCascade: async ({ threadIds }: { threadIds: readonly string[] }) => ({
@@ -75,6 +76,9 @@ export function renderSlot<Props extends object>(
   const threadActions: NonNullable<RenderSlotOptions["threadActions"]> = (thread, { requestRename }) => {
     const client = useSdk();
     const navigate = useBbNavigate();
+    const row = useSidebarThreads().threads.find((row) => row.id === thread.id);
+    const pinned = row?.pinnedAt != null;
+    const unread = row?.isUnread ?? false;
     const entry = (id: string, label: string, run: () => void | Promise<unknown>): PluginThreadActionEntry => ({
       key: `bb--core/${id}`,
       pluginId: "bb--core",
@@ -95,23 +99,19 @@ export function renderSlot<Props extends object>(
     });
     return [
       entry("split", "Open in split", () => navigate.toThread(thread.id, { split: true })),
-      entry("pin", thread.pinnedAt === null ? "Pin" : "Unpin", async () => {
+      entry("pin", !pinned ? "Pin" : "Unpin", async () => {
         try {
-          await (thread.pinnedAt === null
-            ? client.threads.pin({ threadId: thread.id })
-            : client.threads.unpin({ threadId: thread.id }));
+          await (!pinned ? client.threads.pin({ threadId: thread.id }) : client.threads.unpin({ threadId: thread.id }));
         } catch (error) {
           // The core pin registration owns its mutation error toast.
           const { toast } = await import("sonner");
-          toast.error(thread.pinnedAt === null ? "Failed to pin thread." : "Failed to unpin thread.", {
+          toast.error(!pinned ? "Failed to pin thread." : "Failed to unpin thread.", {
             description: error instanceof Error ? error.message : undefined,
           });
         }
       }),
-      entry("read", thread.isUnread ? "Mark read" : "Mark unread", () =>
-        thread.isUnread
-          ? client.threads.markRead({ threadId: thread.id })
-          : client.threads.markUnread({ threadId: thread.id }),
+      entry("read", unread ? "Mark read" : "Mark unread", () =>
+        unread ? client.threads.markRead({ threadId: thread.id }) : client.threads.markUnread({ threadId: thread.id }),
       ),
       entry("rename", "Rename", () => requestRename(thread.id)),
       entry(

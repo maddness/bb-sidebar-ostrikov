@@ -2,27 +2,20 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { InboxDragOrder } from "./drag-reorder-geometry";
 import { allOrderUnits, layoutActiveGroups, projectGroupView, siblingScope, unitsAtScope } from "./environment-groups";
-import { mergeProjectOrder, projectOrderUnits, unitProjectId, visibleShelfThreads } from "./inbox-layout";
-import type { ProjectUnit, ProjectViewUnit, ReorderScope } from "./inbox-layout";
+import { mergeProjectOrder, projectOrderUnits, type ActiveSortMode } from "./inbox-layout";
+import type { ProjectGroup, ReorderScope } from "./inbox-layout";
 import { orderSubsetInPlace, rebaseMovedId, rebaseMovedUnit } from "./pinned-order";
-import {
-  environmentGroupingCodec,
-  projectCollapseCodec,
-  projectOrderCodec,
-  singleThreadProjectGroupingCodec,
-} from "./lib/inbox-preference-codecs";
+import { environmentGroupingCodec, projectCollapseCodec, projectOrderCodec } from "./lib/inbox-preference-codecs";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
 
-function projectIdsByKey(units: readonly ProjectUnit[]): Map<string, string> {
-  return new Map(units.map((unit) => [unit.key, unitProjectId(unit)]));
+function projectIdsByKey(units: readonly ProjectGroup[]): Map<string, string> {
+  return new Map(units.map((unit) => [unit.key, unit.projectId]));
 }
 
 /** A drag among the project view's top-level units moves projects, not threads. */
-function isProjectDrag(dragOrder: InboxDragOrder | null, projectMode: boolean): boolean {
-  return (
-    projectMode && dragOrder?.shelf === "inbox" && dragOrder.mode === "unit" && (dragOrder.parentKey ?? null) === null
-  );
+function isProjectDrag(dragOrder: InboxDragOrder | null): boolean {
+  return dragOrder?.shelf === "inbox" && dragOrder.mode === "unit" && (dragOrder.parentKey ?? null) === null;
 }
 
 function toggleId(ids: Set<string>, id: string): Set<string> {
@@ -34,30 +27,24 @@ function toggleId(ids: Set<string>, id: string): Set<string> {
 export function useInboxProjectGroups({
   orderedInbox,
   dragOrder,
-  expanded,
   activeThreadId,
   attentionIds,
   projectNameById,
-  projectMode,
+  activeSortMode,
   orderReady,
 }: {
   orderedInbox: PluginSidebarThread[];
   dragOrder: InboxDragOrder | null;
-  expanded: boolean;
   activeThreadId: string | null;
   attentionIds: ReadonlySet<string>;
   projectNameById: ReadonlyMap<string, string>;
-  projectMode: boolean;
+  activeSortMode: ActiveSortMode;
   // Threads and their saved order are both known, so new projects can be told apart.
   orderReady: boolean;
 }) {
   const [groupEnvironments, setGroupEnvironments] = usePersistedPreference(
     STORAGE_KEYS.environmentGrouping.key,
     environmentGroupingCodec,
-  );
-  const [groupSingleThreadProjects, setGroupSingleThreadProjects] = usePersistedPreference(
-    STORAGE_KEYS.singleThreadProjectGrouping.key,
-    singleThreadProjectGroupingCodec,
   );
   const collapseCodec = useMemo(
     () => ({
@@ -86,44 +73,32 @@ export function useInboxProjectGroups({
   // A project gets its slot the first time the project view shows it, so the
   // layout it first appears in is the one it keeps while its threads come and go.
   useEffect(() => {
-    if (!projectMode || !orderReady) return;
+    if (!orderReady) return;
     const projectIds = orderedInbox.map((thread) => thread.projectId);
     setProjectOrder((saved) => {
       const merged = mergeProjectOrder(saved, projectIds);
       return merged.length === saved.length ? saved : merged;
     });
-  }, [projectMode, orderReady, orderedInbox, setProjectOrder]);
+  }, [orderReady, orderedInbox, setProjectOrder]);
   const toggleProjectCollapse = useCallback((id: string) => setCollapsedProjects((ids) => toggleId(ids, id)), []);
   const toggleEnvironmentCollapse = useCallback(
     (id: string) => setCollapsedEnvironments((ids) => toggleId(ids, id)),
     [],
   );
+  const byWorktree = activeSortMode === "project" && groupEnvironments;
   const storedUnits = useMemo(
-    () => layoutActiveGroups(orderedInbox, groupEnvironments, projectOrder, groupSingleThreadProjects),
-    [orderedInbox, groupEnvironments, projectOrder, groupSingleThreadProjects],
+    () => layoutActiveGroups(orderedInbox, byWorktree, projectOrder, activeSortMode),
+    [orderedInbox, byWorktree, projectOrder, activeSortMode],
   );
-  // Rows move across environments when their environment headers are hidden.
-  // Keep the full thread lists so rebasing preserves hidden siblings' slots.
+  // A folded project hides worktree headers. Its visible rows can move
+  // across worktrees, preserving the slots of hidden siblings.
   const reorderUnits = useMemo(
-    () =>
-      groupEnvironments && !expanded
-        ? layoutActiveGroups(orderedInbox, false, projectOrder, groupSingleThreadProjects)
-        : storedUnits.map((unit) =>
-            unit.kind === "group" && collapsedProjects.has(unit.projectId) ? { ...unit, children: undefined } : unit,
-          ),
-    [
-      orderedInbox,
-      storedUnits,
-      groupEnvironments,
-      expanded,
-      collapsedProjects,
-      projectOrder,
-      groupSingleThreadProjects,
-    ],
+    () => storedUnits.map((unit) => (collapsedProjects.has(unit.projectId) ? { ...unit, children: undefined } : unit)),
+    [storedUnits, collapsedProjects],
   );
   const orderUnits = useMemo(() => allOrderUnits(storedUnits), [storedUnits]);
   const previewProjectOrder = useMemo(() => {
-    if (!dragOrder || !isProjectDrag(dragOrder, projectMode)) return projectOrder;
+    if (!dragOrder || !isProjectDrag(dragOrder)) return projectOrder;
     const projectIdByKey = projectIdsByKey(reorderUnits);
     if (!projectIdByKey.has(dragOrder.movingId)) return projectOrder;
     const moved = dragOrder.ids.flatMap((key) => projectIdByKey.get(key) ?? []);
@@ -131,9 +106,9 @@ export function useInboxProjectGroups({
       mergeProjectOrder(projectOrder, moved).map((id) => ({ id })),
       moved,
     ).map(({ id }) => id);
-  }, [dragOrder, projectMode, projectOrder, reorderUnits]);
+  }, [dragOrder, projectOrder, reorderUnits]);
   const inbox = useMemo(() => {
-    if (dragOrder?.shelf !== "inbox" || isProjectDrag(dragOrder, projectMode)) return orderedInbox;
+    if (dragOrder?.shelf !== "inbox" || isProjectDrag(dragOrder)) return orderedInbox;
     const scope = unitsAtScope(reorderUnits, dragOrder.parentKey ?? null);
     if (dragOrder.mode === "unit" && !scope.some((unit) => unit.key === dragOrder.movingId)) return orderedInbox;
     const idsByKey = new Map(projectOrderUnits(scope).map((unit) => [unit.key, unit.ids]));
@@ -141,26 +116,26 @@ export function useInboxProjectGroups({
       orderedInbox,
       dragOrder.mode === "unit" ? dragOrder.ids.flatMap((key) => idsByKey.get(key) ?? []) : dragOrder.ids,
     );
-  }, [orderedInbox, reorderUnits, dragOrder, projectMode]);
-  const units = useMemo(
-    () => layoutActiveGroups(inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects),
-    [inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects],
-  );
-  const visibleInbox = useMemo(
-    () => visibleShelfThreads(inbox, expanded, activeThreadId, undefined, attentionIds),
-    [inbox, expanded, activeThreadId, attentionIds],
-  );
-  const view = useMemo((): ProjectViewUnit[] => {
-    if (expanded) {
-      return projectGroupView(units, collapsedProjects, collapsedEnvironments, activeThreadId, attentionIds);
-    }
-    // A folded shelf keeps its few rows in their projects' slots.
-    const visibleIds = new Set(visibleInbox.map((thread) => thread.id));
-    return units
-      .flatMap((unit) => (unit.kind === "thread" ? [unit.thread] : unit.threads))
-      .filter((thread) => visibleIds.has(thread.id))
-      .map((thread) => ({ kind: "thread", key: thread.id, thread }));
-  }, [expanded, units, collapsedProjects, collapsedEnvironments, activeThreadId, attentionIds, visibleInbox]);
+  }, [orderedInbox, reorderUnits, dragOrder]);
+  const view = useMemo(() => {
+    const units =
+      inbox === orderedInbox && previewProjectOrder === projectOrder
+        ? storedUnits
+        : layoutActiveGroups(inbox, byWorktree, previewProjectOrder, activeSortMode);
+    return projectGroupView(units, collapsedProjects, collapsedEnvironments, activeThreadId, attentionIds);
+  }, [
+    inbox,
+    orderedInbox,
+    previewProjectOrder,
+    projectOrder,
+    storedUnits,
+    byWorktree,
+    activeSortMode,
+    collapsedProjects,
+    collapsedEnvironments,
+    activeThreadId,
+    attentionIds,
+  ]);
   const reorderScope = (key: string): ReorderScope => {
     const visibleKeys = new Set(allOrderUnits(view).map((unit) => unit.key));
     const { units: scopeUnits, parentKey } = siblingScope(reorderUnits, key);
@@ -194,7 +169,7 @@ export function useInboxProjectGroups({
     movingId: string,
     parentKey: string | null,
   ) => {
-    if (projectMode && parentKey === null) {
+    if (parentKey === null) {
       moveProject(previewIds, movingId);
       return null;
     }
@@ -206,17 +181,12 @@ export function useInboxProjectGroups({
     return rebaseMovedUnit(liveIds, liveUnits, previewIds, movingId);
   };
   return {
-    inbox,
-    visibleInbox,
-    units,
     view,
     orderUnits,
     reorderScope,
     rebaseOrder,
     groupEnvironments,
     setGroupEnvironments,
-    groupSingleThreadProjects,
-    setGroupSingleThreadProjects,
     toggleProjectCollapse,
     toggleEnvironmentCollapse,
   };

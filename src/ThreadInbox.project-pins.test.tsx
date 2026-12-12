@@ -185,7 +185,7 @@ it("names unpinned selections before the pinned count and resets without removin
 
 it("keeps shortcuts outside the scroller even with collapsed shelves or no threads", () => {
   localStorage.setItem(STORAGE_KEYS.pinnedProjects.key, JSON.stringify(["Alpha", "Empty"]));
-  localStorage.setItem(STORAGE_KEYS.shelfExpansion.key, JSON.stringify({ active: false }));
+  localStorage.setItem(STORAGE_KEYS.projectCollapse.key, JSON.stringify(["Alpha", "Beta"]));
   renderProjects();
   const shortcuts = screen.getByRole("group", { name: "Pinned projects" });
   expect(shortcuts.closest("[data-list-motion-scroller]")).toBeNull();

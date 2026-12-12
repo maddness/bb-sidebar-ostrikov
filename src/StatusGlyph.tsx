@@ -168,7 +168,10 @@ export function CompactStatusOrTime({
   const startedAt = workingSince.get(thread.id);
   const elapsed = startedAt === undefined ? "now" : relativeTimeLabel(startedAt, now);
   return (
-    <span className={cn("flex shrink-0 items-center gap-1 tabular-nums text-2xs font-medium", status.className)}>
+    <span
+      data-run-time={elapsed === "now" ? "<1m" : elapsed}
+      className={cn("flex shrink-0 items-center gap-1 tabular-nums text-2xs font-medium", status.className)}
+    >
       <span aria-hidden="true" className="flex items-center">
         <StatusGlyph indicator={thread.indicator} label={null} className="size-3" />
       </span>

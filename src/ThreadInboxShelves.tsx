@@ -1,3 +1,4 @@
+import type { ChildExpansion } from "./lib/inbox-preference-codecs";
 import { useListMotion } from "./useListMotion";
 import { useMemo } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -10,7 +11,7 @@ import { SlimRow } from "./SlimRow";
 import { CleanSettledDialog } from "./CleanSettledDialog";
 import { TRAILING_GLYPH_BOX_CLASS } from "./StatusSlot";
 import { projectIconUrl } from "./project-icons";
-import type { GroupAlert, ProjectViewUnit } from "./inbox-layout";
+import type { GroupAlert, ProjectViewGroup } from "./inbox-layout";
 import { EnvironmentGroup } from "./EnvironmentGroup";
 import { GroupAlertDots, groupAlertPhrase } from "./GroupAlertDots";
 import { environmentLabel } from "./environment-groups";
@@ -33,7 +34,7 @@ export function CompactShelf({
   visibleThreads,
   settledLimit,
   onLoadMore,
-  expandedChildParentIds,
+  childExpansionByParent,
 }: {
   label: string;
   icon: IconName;
@@ -44,7 +45,7 @@ export function CompactShelf({
   visibleThreads: readonly PluginSidebarThread[];
   settledLimit?: number;
   onLoadMore?: () => void;
-  expandedChildParentIds: ReadonlySet<string>;
+  childExpansionByParent: ReadonlyMap<string, ChildExpansion>;
 }) {
   const { lifecycle } = useInboxEnvironment();
   const { activeThreadId, now: clockNow } = useInboxActivity();
@@ -78,7 +79,7 @@ export function CompactShelf({
             parkedAt={lifecycle.parkedAtFor(thread)}
             wakeAt={lifecycle.wakeAtFor(thread)}
             now={now}
-            childrenExpanded={expandedChildParentIds.has(thread.id)}
+            childExpansion={childExpansionByParent.get(thread.id)}
           />
         ))}
       </ul>
@@ -189,6 +190,7 @@ export function CollapsibleShelf({
 }
 
 function ActiveProjectGroup({
+  action,
   unitKey,
   projectId,
   projectName,
@@ -200,6 +202,7 @@ function ActiveProjectGroup({
   reorder,
   children,
 }: {
+  action?: React.ReactNode;
   unitKey: string;
   projectId: string;
   projectName: string;
@@ -218,6 +221,7 @@ function ActiveProjectGroup({
     // One item of the top-level list, so the whole project is a single drop
     // target when projects are dragged around each other.
     <li
+      role="presentation"
       data-reorder-unit={unitKey}
       className={cn(
         "list-none rounded-md",
@@ -227,47 +231,50 @@ function ActiveProjectGroup({
     >
       <section data-drag-visual="" className="relative" aria-label={`${projectName} project`}>
         <ProjectStripe projectId={projectId} view={stripeView} className="z-10" />
-        <button
-          type="button"
-          data-reorder-key={unitKey}
-          onClick={onToggle}
-          onPointerDown={reorder.onPointerDown}
-          onKeyDown={reorder.onKeyDown}
-          aria-expanded={expanded}
-          aria-label={`${projectName} (${threadCount})${groupAlertPhrase(alerts)}`}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          // Padded like a card, so the name lines up with every row's title and
-          // the chevron with every row's trailing glyph. Vertical panning stays
-          // with the scroller, as on a row.
-          className={cn(
-            "flex w-full touch-pan-y items-center gap-1.5 px-2.5 text-left",
-            expanded ? "pb-0.5 pt-2" : "py-1.5",
-            !reorder.disabled && "cursor-grab active:cursor-grabbing",
-          )}
-        >
-          <ProjectFavicon projectId={projectId} src={projectIconUrl} name={projectName} className="size-3" />
-          <span
-            style={projectColor}
+        <div className="relative">
+          <button
+            type="button"
+            data-reorder-key={unitKey}
+            onClick={onToggle}
+            onPointerDown={reorder.onPointerDown}
+            onKeyDown={reorder.onKeyDown}
+            aria-expanded={expanded}
+            aria-label={`${projectName} (${threadCount})${groupAlertPhrase(alerts)}`}
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+            // Padded like a card, so the name lines up with every row's title and
+            // the chevron with every row's trailing glyph. Vertical panning stays
+            // with the scroller, as on a row.
             className={cn(
-              "min-w-0 truncate text-2xs font-medium",
-              projectColor ? "bb-sidebar-project-name" : "text-muted-foreground",
+              "flex w-full touch-pan-y items-center gap-2 px-2.5 pb-1 pt-3 text-left",
+              !reorder.disabled && "cursor-grab active:cursor-grabbing",
             )}
           >
-            {projectName}
-          </span>
-          <span className="shrink-0 text-2xs text-muted-foreground/50">{threadCount}</span>
-          <GroupAlertDots alerts={alerts} />
-          <span className="h-px flex-1 bg-sidebar-border/50" />
-          <span className={TRAILING_GLYPH_BOX_CLASS}>
-            <Icon
-              name="ChevronDown"
+            <ProjectFavicon projectId={projectId} src={projectIconUrl} name={projectName} className="size-3.5" />
+            <span
+              style={projectColor}
               className={cn(
-                "size-3 text-muted-foreground/50 transition-transform duration-150 ease-out motion-reduce:transition-none",
-                expanded && "rotate-180",
+                "min-w-0 truncate text-2xs font-medium",
+                projectColor ? "bb-sidebar-project-name" : "text-muted-foreground",
               )}
-            />
-          </span>
-        </button>
+            >
+              {projectName}
+            </span>
+            <span className="shrink-0 text-2xs text-muted-foreground/50">{threadCount}</span>
+            <GroupAlertDots alerts={alerts} />
+            <span className="h-px min-w-3 flex-1 bg-sidebar-border" />
+            {action ? <span aria-hidden="true" className="size-4 shrink-0" /> : null}
+            <span className={TRAILING_GLYPH_BOX_CLASS}>
+              <Icon
+                name="ChevronDown"
+                className={cn(
+                  "size-3 text-muted-foreground/50 transition-transform duration-150 ease-out motion-reduce:transition-none",
+                  expanded && "rotate-180",
+                )}
+              />
+            </span>
+          </button>
+          {action}
+        </div>
         <ul ref={attachListMotionRef} aria-label={`${projectName} active threads`} className="flex flex-col gap-px">
           {children}
         </ul>
@@ -276,16 +283,18 @@ function ActiveProjectGroup({
   );
 }
 
-/** Lone threads and whole projects, in one list so either can pass the other. */
+/** One heading per active project. The first carries the shared sort menu. */
 export function ProjectGroups({
   units,
+  sortPicker,
   reorderControls,
   renderThread,
   onToggleEnvironment,
 }: {
-  units: readonly ProjectViewUnit[];
-  reorderControls: (unit: Extract<ProjectViewUnit, { kind: "group" }>, projectName: string) => ThreadReorderControls;
-  renderThread: (thread: PluginSidebarThread, grouped: boolean, environmentGrouped?: boolean) => React.ReactNode;
+  units: readonly ProjectViewGroup[];
+  sortPicker: React.ReactNode;
+  reorderControls: (unit: ProjectViewGroup, projectName: string) => ThreadReorderControls;
+  renderThread: (thread: PluginSidebarThread, environmentGrouped?: boolean) => React.ReactNode;
   onToggleEnvironment: (key: string) => void;
 }) {
   const { projectNameById, projectIconRevision } = useInboxEnvironment();
@@ -293,13 +302,13 @@ export function ProjectGroups({
   const attachListMotionRef = useListMotion<HTMLUListElement>();
   if (units.length === 0) return null;
   return (
-    <ul ref={attachListMotionRef} className="flex flex-col gap-px">
-      {units.map((unit) => {
-        if (unit.kind === "thread") return renderThread(unit.thread, false);
+    <ul role="presentation" ref={attachListMotionRef} className="flex flex-col gap-px">
+      {units.map((unit, index) => {
         const projectName = projectNameById.get(unit.projectId) ?? "Project";
         return (
           <ActiveProjectGroup
             key={unit.key}
+            action={index === 0 ? sortPicker : undefined}
             unitKey={unit.key}
             projectId={unit.projectId}
             projectName={projectName}
@@ -313,7 +322,7 @@ export function ProjectGroups({
             {unit.children
               ? unit.children.map((child) =>
                   child.kind === "thread" ? (
-                    renderThread(child.thread, true)
+                    renderThread(child.thread)
                   ) : (
                     <EnvironmentGroup
                       key={child.key}
@@ -321,11 +330,11 @@ export function ProjectGroups({
                       onToggle={() => onToggleEnvironment(child.key)}
                       reorder={reorderControls(child, environmentLabel(child.environment!))}
                     >
-                      {child.threads.map((thread) => renderThread(thread, true, true))}
+                      {child.threads.map((thread) => renderThread(thread, true))}
                     </EnvironmentGroup>
                   ),
                 )
-              : unit.threads.map((thread) => renderThread(thread, true))}
+              : unit.threads.map((thread) => renderThread(thread))}
           </ActiveProjectGroup>
         );
       })}

@@ -49,7 +49,9 @@ describe("parking threads", () => {
     expect(screen.queryByText("Finished work")).toBeNull();
     fireEvent.click(within(shelf).getByRole("button", { expanded: false }));
     expect(within(shelf).getByText("Finished work")).toBeDefined();
-    expect(within(shelf).getByRole("listitem").textContent).toMatch(/bb\s*·\s*Finished work/);
+    const row = within(shelf).getByRole("listitem");
+    expect(row.querySelector("[data-thread-copy]")?.textContent).toBe("Finished work");
+    expect(row.querySelector("[data-thread-project]")?.textContent).toBe("bb");
     expect(within(shelf).getByLabelText("bb · Finished work")).toBeDefined();
   });
 
@@ -187,7 +189,7 @@ describe("parking threads", () => {
           thread({
             id: "thr_idle",
             title: "Idle work",
-            updatedAt: Date.now() - 2 * 60_000,
+            experimental_statusChangedAt: Date.now() - 2 * 60_000,
           }),
         ],
         projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],

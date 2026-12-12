@@ -4,11 +4,10 @@ import { afterEach, expect, it } from "vitest";
 import { renderSlot } from "./test-slot";
 import { thread } from "./test-inbox";
 import { useThreadActions } from "./bb-sdk";
-import type { PluginThreadActionTarget } from "@get-bb/plugin-sdk/app";
 
 afterEach(cleanup);
 
-it.each([null, "env_1"])("normalizes sidebar environment id %s for bound actions", (id) => {
+it.each([null, "env_1"])("binds the thread id with sidebar environment %s", (id) => {
   const selected = thread({
     environment: {
       id,
@@ -20,7 +19,7 @@ it.each([null, "env_1"])("normalizes sidebar environment id %s for bound actions
       workspaceDisplayKind: null,
     },
   });
-  const targets: PluginThreadActionTarget[] = [];
+  const targets: { id: string }[] = [];
   renderSlot(
     {
       component: () => {
@@ -36,5 +35,5 @@ it.each([null, "env_1"])("normalizes sidebar environment id %s for bound actions
       },
     },
   );
-  expect(targets.at(-1)).toMatchObject({ id: selected.id, environment: id ? { id, path: "/workspace" } : null });
+  expect(targets.at(-1)).toEqual({ id: selected.id });
 });

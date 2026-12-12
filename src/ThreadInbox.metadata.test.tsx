@@ -84,7 +84,7 @@ describe("card metadata", () => {
     expect(await screen.findByText("Dev MacBook")).toBeDefined();
   });
 
-  it("prefers the branch over the machine when both exist", async () => {
+  it("keeps branch and machine icons without names when both exist", async () => {
     render([
       thread({
         id: "thr_b",
@@ -100,7 +100,7 @@ describe("card metadata", () => {
         },
       }),
     ]);
-    expect(await screen.findByText("bb/feature")).toBeDefined();
+    expect(screen.queryByText("bb/feature")).toBeNull();
     expect(screen.queryByText("Dev MacBook")).toBeNull();
     expect(await screen.findByLabelText("Worktree branch")).toBeDefined();
     expect(screen.getByLabelText("Machine: Dev MacBook")).toBeDefined();
@@ -130,7 +130,7 @@ describe("card metadata", () => {
     ["unmanaged-worktree", true, "FolderGit", "Worktree branch"],
     ["other", false, "GitBranch", "Branch"],
   ] as const)(
-    "shows one branch line with matching icons for %s",
+    "keeps the branch name in details with matching icons for %s",
     async (workspaceDisplayKind, isWorktree, icon, branchLabel) => {
       render([
         thread({
@@ -172,7 +172,7 @@ describe("card metadata", () => {
     expect(read?.getAttribute("data-row-emphasis")).toBe("read-idle");
     expect(read?.className).toContain("text-muted-foreground");
     expect(unread?.getAttribute("data-row-emphasis")).toBe("unread");
-    expect(unread?.className).toContain("font-medium");
+    expect(unread?.className).toContain("font-normal");
     expect(unread?.className).toContain("text-foreground");
   });
 
@@ -216,13 +216,18 @@ describe("card metadata", () => {
 
   // Not exactly 3h: the card's clock is quantized to the minute, so a
   // timestamp sitting on a bucket boundary legitimately reads one unit lower.
-  it("shows how long ago the thread was touched", async () => {
-    render([thread({ id: "thr_t", updatedAt: Date.now() - (3 * 3_600_000 + 60_000) })]);
-    expect(await screen.findByText("3h")).toBeDefined();
+  it("uses the last BB transition while loading a reply, ignoring later edits", async () => {
+    render([
+      thread({
+        id: "thr_t",
+        updatedAt: Date.now(),
+        experimental_statusChangedAt: Date.now() - (3 * 3_600_000 + 60_000),
+      }),
+    ]);
+    expect((await screen.findByText("3h")).dataset.threadClock).toBe("idle");
   });
 
-  // Status and age share one slot. Live work uses a short readable label;
-  // idle rows use their age.
+  // Live work must ignore the age of a previous reply.
   it("replaces the age label with a readable status while work runs", async () => {
     render([
       thread({
@@ -237,8 +242,7 @@ describe("card metadata", () => {
     expect(screen.queryByText("3h")).toBeNull();
   });
 
-  // The host says only that a thread is working, so the sidebar keeps its own
-  // stamp per thread and shows how long the current stretch has run.
+  // Older rows can have no durable transition time. Keep their saved start.
   it("shows how long a thread has been working", async () => {
     window.localStorage.setItem(
       "bb-sidebar:working-since:v1",
@@ -331,7 +335,7 @@ describe("card metadata", () => {
       thread({
         id: "thr_new",
         indicator: "something-bb-ships-later" as never,
-        updatedAt: Date.now() - (3 * 3_600_000 + 60_000),
+        experimental_statusChangedAt: Date.now() - (3 * 3_600_000 + 60_000),
       }),
     ]);
     expect(await screen.findByText("3h")).toBeDefined();
@@ -353,7 +357,11 @@ describe("card metadata", () => {
             indicatorLabel: "Unread thread succeeded",
             isUnread: true,
           }),
-          thread({ id: "thr_clean", title: "No draft", updatedAt: Date.now() - (3 * 3_600_000 + 60_000) }),
+          thread({
+            id: "thr_clean",
+            title: "No draft",
+            experimental_statusChangedAt: Date.now() - (3 * 3_600_000 + 60_000),
+          }),
         ],
         projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
       },

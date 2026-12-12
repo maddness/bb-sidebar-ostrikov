@@ -2,7 +2,7 @@ import { PLUGIN_STORAGE_KEYS } from "./storage-keys";
 import type { ThreadLifecycleRow } from "../lifecycle";
 
 const MAX_CACHED_LIFECYCLE_ROWS = 500;
-export const MAX_CHILD_EXPANSION = 100;
+const MAX_CHILD_EXPANSION = 100;
 
 function isQuotaExceededError(error: unknown): boolean {
   if (error instanceof DOMException) {
@@ -74,7 +74,7 @@ export function pruneLifecycleRows(rows: readonly ThreadLifecycleRow[]): ThreadL
   return [...rows].sort((a, b) => lifecycleRecency(b) - lifecycleRecency(a)).slice(0, MAX_CACHED_LIFECYCLE_ROWS);
 }
 
-export function pruneChildExpansion(ids: readonly string[]): string[] {
+export function pruneChildExpansion<T>(ids: readonly T[]): T[] {
   if (ids.length <= MAX_CHILD_EXPANSION) return [...ids];
   // Keep most recently added (last N in insertion order).
   return [...ids].slice(-MAX_CHILD_EXPANSION);
