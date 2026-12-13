@@ -360,9 +360,7 @@
   height: auto;
   padding-block: 6px;
 
-  /* Keep the mounting points used by the model and quota plugin. */
-  & > :is([data-thread-footer=""], [data-thread-footer-badges]):not([data-child-thread-id]),
-  & [data-bb-thread-badges] {
+  & > :is([data-thread-footer=""], [data-thread-footer-badges]):not([data-child-thread-id]) {
     display: contents;
   }
 
@@ -432,7 +430,7 @@
   /* Keep technical details in the hover card. Only target direct
    * indicators, never the glyphs inside buttons or the child disclosure.
    * The external badges plugin appends model and quota in one wrapper. */
-  & [data-bb-thread-badges] > .bb-thread-model,
+  & [data-bb-thread-badges],
   & [data-child-provider-icon],
   &
     :is([data-thread-footer], [data-thread-footer-badges], [data-child-card-metadata])
@@ -448,17 +446,14 @@
     display: none;
   }
 
-  /* The quota plugin appends its group after the controls. Explicit rows
-   * keep the order stable and collapse when an indicator is absent. */
+  /* Keep the review directly below the clock and the disclosure at the bottom. */
   & [data-thread-clock],
-  & [data-bb-thread-badges] > .bb-thread-share,
   & [data-review-badge] {
     grid-column: 2 / -1;
     place-self: start end;
   }
 
   & [data-thread-clock],
-  & [data-bb-thread-badges] > .bb-thread-share,
   & [data-review-badge],
   & [data-thread-control="child-badge"],
   & [data-child-card-metadata] button[aria-expanded] > span {
@@ -478,7 +473,6 @@
   }
 
   & [data-thread-clock],
-  & [data-bb-thread-badges] > .bb-thread-share,
   & [data-thread-control="child-badge"]:not([data-child-status]),
   & [data-child-card-metadata] button[aria-expanded]:not([data-child-status]) > span {
     color: var(--muted-foreground);
@@ -492,13 +486,8 @@
     color: var(--bb-sidebar-badge-working-fg);
   }
 
-  & [data-bb-thread-badges] > .bb-thread-share {
-    grid-row: 2;
-    margin-block-start: 4px;
-  }
-
   & [data-review-badge] {
-    grid-row: 3;
+    grid-row: 2;
     margin-block-start: 4px;
   }
 

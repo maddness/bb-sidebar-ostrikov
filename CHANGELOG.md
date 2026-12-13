@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Show the per-thread weekly Codex quota estimate from `sidebar-thread-badges` below the clock. Align the clock, quota, review and child count on matching tiles and spell out Merged.
+- Align the clock, review status and child count on matching tiles and spell out Merged.
 - Show a yellow PR badge on open Arcanum pull requests until the first approval. Add more space between the clock and review badges.
 
 ## Ostrikov 0.2.0

@@ -72,25 +72,17 @@ try {
     );
   });
   await expect(card.locator(".bb-thread-model")).toBeHidden();
-  const share = card.locator(".bb-thread-share");
-  await expect(share).toBeVisible();
-  // Measure all four in the same frame while the list animates the reparent.
-  const layout = () =>
-    card.evaluate((row) =>
-      ["[data-thread-clock]", ".bb-thread-share", "[data-review-badge]", '[data-thread-control="child-badge"]']
-        .map((selector) => row.querySelector(selector))
-        .filter(Boolean)
-        .map((tile) => tile.getBoundingClientRect().toJSON()),
-    );
-  const tiles = await layout();
-  expect(tiles).toHaveLength(4);
+  await expect(card.locator(".bb-thread-share")).toBeHidden();
+  // Measure the three tiles in one frame while the list animates the reparent.
+  const tiles = await card.evaluate((row) =>
+    ["[data-thread-clock]", "[data-review-badge]", '[data-thread-control="child-badge"]'].map((selector) =>
+      row.querySelector(selector).getBoundingClientRect().toJSON(),
+    ),
+  );
   for (const [index, tile] of tiles.slice(1).entries()) {
     expect(tile.top - tiles[index].bottom).toBeCloseTo(4, 1);
     expect(tile.right).toBeCloseTo(tiles[0].right, 1);
   }
-  await share.evaluate((element) => element.remove());
-  const [time, badge] = await layout();
-  expect(badge.top - time.bottom).toBeCloseTo(4, 1);
   await children.click();
   await expect(children).toHaveAttribute("aria-expanded", "true");
   if (errors.length) throw new Error(errors.join("\n"));
