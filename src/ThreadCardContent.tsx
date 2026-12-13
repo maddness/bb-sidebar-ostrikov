@@ -86,7 +86,7 @@ export function ThreadReviewBadge({ thread }: { thread: PluginSidebarThread }) {
       title={pill.title}
       className={cn("inline-flex shrink-0 items-center justify-center rounded-full", pill.colors)}
     >
-      {badge}
+      {badge === "MRGD" ? "Merged" : badge}
     </span>
   );
 }

@@ -339,15 +339,9 @@
 /* Only the dedicated clock is visible. The working-time plugin still
  * needs its elapsed marker to tint the row blue. */
 [data-bb-sidebar-root] {
-  --bb-sidebar-weekly-share-display: none;
-
   & [data-thread-status] :is([data-run-time], [data-bb-working-elapsed]),
   & [data-thread-status]:has([data-run-time]):not(:has(button)) {
     display: none;
-  }
-
-  & [data-bb-thread-badges] > .bb-thread-share {
-    display: var(--bb-sidebar-weekly-share-display);
   }
 }
 
@@ -435,17 +429,6 @@
     color: var(--bb-sidebar-tone-error);
   }
 
-  & [data-bb-thread-badges] > .bb-thread-share {
-    min-width: 0;
-    max-width: 100%;
-    padding: 1px 3px;
-    font-size: 10px;
-    line-height: 14px;
-    margin-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-variant-numeric: tabular-nums;
-  }
   /* Keep technical details in the hover card. Only target direct
    * indicators, never the glyphs inside buttons or the child disclosure.
    * The external badges plugin appends model and quota in one wrapper. */
@@ -465,32 +448,57 @@
     display: none;
   }
 
-  /* Clock and review use fixed rows. The last row is reserved for children. */
+  /* The quota plugin appends its group after the controls. Explicit rows
+   * keep the order stable and collapse when an indicator is absent. */
   & [data-thread-clock],
+  & [data-bb-thread-badges] > .bb-thread-share,
   & [data-review-badge] {
     grid-column: 2 / -1;
     place-self: start end;
-    height: 15px;
-    padding-inline: 5px;
+  }
+
+  & [data-thread-clock],
+  & [data-bb-thread-badges] > .bb-thread-share,
+  & [data-review-badge],
+  & [data-thread-control="child-badge"],
+  & [data-child-card-metadata] button[aria-expanded] > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 16px;
+    min-width: 42px;
+    padding: 0 4px;
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--muted-foreground) 12%, transparent);
     font-size: 10px;
     font-weight: 500;
-    line-height: 15px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  & [data-thread-clock],
+  & [data-bb-thread-badges] > .bb-thread-share,
+  & [data-thread-control="child-badge"]:not([data-child-status]),
+  & [data-child-card-metadata] button[aria-expanded]:not([data-child-status]) > span {
+    color: var(--muted-foreground);
   }
 
   & [data-thread-clock] {
     grid-row: 1;
-    background: color-mix(in oklab, var(--muted-foreground) 12%, transparent);
-    color: var(--muted-foreground);
   }
 
   & [data-thread-clock="working"] {
-    background: white;
-    color: #214e78;
+    color: var(--bb-sidebar-badge-working-fg);
+  }
+
+  & [data-bb-thread-badges] > .bb-thread-share {
+    grid-row: 2;
+    margin-block-start: 4px;
   }
 
   & [data-review-badge] {
-    grid-row: 2;
+    grid-row: 3;
     margin-block-start: 4px;
   }
 
@@ -509,9 +517,6 @@
     order: -2;
     min-width: 0;
     max-width: 100%;
-  }
-  & .bb-thread-share {
-    order: -1;
   }
 
   & [data-thread-project],
@@ -532,11 +537,7 @@
     display: none;
   }
   & [data-thread-control="child-badge"] {
-    height: 16px;
     gap: 2px;
-    padding-inline: 4px;
-    font-size: 10px;
-    line-height: 14px;
   }
 
   & [data-thread-control="child-badge"]::before {
@@ -556,13 +557,11 @@
     padding: 0;
     min-width: 0;
   }
-  & [data-child-card-metadata] button[aria-expanded] > span {
-    height: 16px;
-    min-width: 0;
-    font-size: 10px;
+  & [data-child-card-metadata]:has(button[aria-expanded]) {
+    margin-block-start: 2px;
   }
   & :is([data-thread-control="child-badge"], [data-child-disclosure]) {
-    margin-block-start: 2px;
+    margin-block-start: 4px;
   }
   & [data-child-disclosure] [data-thread-control="child-badge"] {
     margin-block-start: 0;
