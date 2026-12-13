@@ -68,7 +68,7 @@ try {
     footer.insertAdjacentHTML(
       "beforeend",
       `<span data-review-badge="MRGD">Merged</span>
-       <span data-bb-thread-badges=""><span class="bb-thread-model">Model</span><span class="bb-thread-share">≈1,2%</span></span>`,
+       <span data-bb-thread-badges=""><span class="bb-thread-model">Model</span><span class="bb-thread-share">1,2%</span></span>`,
     );
   });
   await expect(card.locator(".bb-thread-model")).toBeHidden();
