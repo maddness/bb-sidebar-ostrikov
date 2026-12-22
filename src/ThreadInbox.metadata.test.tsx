@@ -78,7 +78,7 @@ describe("card metadata", () => {
     render([
       thread({
         id: "thr_m",
-        host: { id: "host_1", name: "Dev MacBook" },
+        host: { id: "host_1", name: "Dev MacBook", experimental_icon: "Laptop" },
       }),
     ]);
     expect(await screen.findByText("Dev MacBook")).toBeDefined();
@@ -88,7 +88,7 @@ describe("card metadata", () => {
     render([
       thread({
         id: "thr_b",
-        host: { id: "host_1", name: "Dev MacBook" },
+        host: { id: "host_1", name: "Dev MacBook", experimental_icon: "Laptop" },
         environment: {
           id: "env_1",
           name: "Worktree",
@@ -182,7 +182,7 @@ describe("card metadata", () => {
         id: "thr_details",
         title: "Thread metadata",
         providerId: "claude-code",
-        host: { id: "host_1", name: "Build Mac" },
+        host: { id: "host_1", name: "Build Mac", experimental_icon: "Laptop" },
         environment: {
           id: "env_1",
           name: "Feature worktree",
