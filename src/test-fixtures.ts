@@ -1,5 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 
+const noWorkEnvironments: readonly string[] = [];
+
 /**
  * Sidebar-thread fields no test here varies: an idle, visible, unpinned,
  * unarchived thread. Spread first in a factory so its own defaults and the
@@ -13,6 +15,7 @@ export const idleSidebarThreadFields = {
   status: "idle",
   runtimeStatus: "idle",
   experimental_statusChangedAt: 0,
+  experimental_workEnvironmentIds: noWorkEnvironments,
   queuedWork: "none",
   pinnedAt: null,
   pinSortKey: null,

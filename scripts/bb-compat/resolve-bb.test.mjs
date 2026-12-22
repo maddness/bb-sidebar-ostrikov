@@ -32,6 +32,23 @@ test("parses the SDK version and shim pins bb asks for", () => {
   });
 });
 
+test("accepts bb 0.52's Error prefix on the first SDK or shim instruction", () => {
+  const header = "This plugin uses the npm package @get-bb/plugin-sdk; pin is 0.6.216, host is 0.6.255.";
+  const sdk =
+    'Set "@get-bb/plugin-sdk" to 0.6.255 in devDependencies and re-run npm install (`bb plugin types` does it for you).';
+  const shim =
+    'Set "sonner" to ^2.0.8 in devDependencies — the version this bb shims at runtime (`bb plugin types` does it for you).';
+  const parsed = parseTypesCheck(`${header}\nError: ${sdk}\n${shim}`);
+  assert.equal(parsed.pins["@get-bb/plugin-sdk"], "0.6.255");
+  const expected = { sdk: "0.6.255", shimPins: { sonner: "^2.0.8" }, crossChecked: true };
+  assert.deepEqual(decideHost(parsed, ["0.6.255"]), expected);
+  const sameSdk = header.replace("0.6.216", "0.6.255");
+  assert.deepEqual(decideHost(parseTypesCheck(`${sameSdk}\nError: ${shim}`), ["0.6.255"]), expected);
+  const mismatch = parseTypesCheck(`${header}\nError: ${sdk.replace("0.6.255", "0.6.254")}`);
+  assert.throws(() => decideHost(mismatch, []), /but reports host/);
+  assert.throws(() => decideHost(parseTypesCheck(`${header}\nError: failed to load plugin`), []), /Unrecognised/);
+});
+
 test("fails closed on unknown output, disagreement, or a missing host version", () => {
   const moved = `${OUTPUT_CURRENT}Set "@get-bb/plugin-sdk" to 0.6.200 in dependencies (Git installs omit devDependencies).\n`;
   assert.throws(() => decideHost(parseTypesCheck(moved), []), /Unrecognised/);

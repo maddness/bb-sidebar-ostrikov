@@ -28,7 +28,7 @@ describe("ThreadInbox", () => {
       thread({
         id: "parent",
         title: "Parent",
-        host: { id: "host_1", name: "Dev MacBook" },
+        host: { id: "host_1", name: "Dev MacBook", experimental_icon: "Laptop" },
         environment: {
           id: "env_1",
           name: "Worktree",
