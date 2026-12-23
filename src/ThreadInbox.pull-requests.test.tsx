@@ -135,7 +135,7 @@ describe("pull request badge", () => {
     expect(approved.closest("[data-thread-footer]")).toBeTruthy();
     expect(within(approved.closest<HTMLElement>("[data-parent-card]")!).getByText("Parent")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /1 child thread/ }));
-    const merged = await within(screen.getByRole("link", { name: /Open child thread: Child/ })).findByText("MRGD");
+    const merged = await within(screen.getByRole("link", { name: /Open child thread: Child/ })).findByText("Merged");
     expect(merged.className).toContain("--bb-sidebar-badge-merged-bg");
     expect(merged.className).toContain("rounded-full");
     expect(within(merged.parentElement!).getByText("Child")).toBeTruthy();
